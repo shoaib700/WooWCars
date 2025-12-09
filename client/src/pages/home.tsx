@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import BookingWidget from "@/components/booking-widget";
 import heroImage from '@assets/generated_images/dark_cinematic_city_street_at_night_with_light_trails.png';
-import { ShieldCheck, Clock, Award, Star, Phone, Mail, MapPin, Plane, Car, UserCheck, Search, Globe, ChevronRight, Luggage, Map, Calculator, Languages } from "lucide-react";
+import { ShieldCheck, Clock, Award, Star, Phone, Mail, MapPin, Plane, Car, UserCheck, Search, Globe, ChevronRight, Luggage, Map, Calculator, Languages, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SEO } from "@/components/seo";
 import { POPULAR_PACKAGES, AIRPORTS, VEHICLES } from "@/lib/mock-data";
@@ -19,10 +19,10 @@ import mpvImg from '@assets/generated_images/silver_mpv_6_seater_side_profile_st
 import minibusImg from '@assets/generated_images/black_8_seater_minibus_side_profile_studio_shot.png';
 
 // Import attraction images
-import londonEyeImg from '@assets/stock_images/London_Eye_iconic_view.jpg';
-import towerBridgeImg from '@assets/stock_images/Tower_Bridge_London_sunny_day.jpg';
-import bigBenImg from '@assets/stock_images/Big_Ben_and_Westminster_Bridge.jpg';
-import buckinghamImg from '@assets/stock_images/Buckingham_Palace_London.jpg';
+import londonEyeImg from '@assets/stock_images/london_eye_iconic_vi_c8af0ee3.jpg';
+import towerBridgeImg from '@assets/stock_images/tower_bridge_london__d1f421a2.jpg';
+import bigBenImg from '@assets/stock_images/big_ben_and_westmins_c46f9e8d.jpg';
+import buckinghamImg from '@assets/stock_images/buckingham_palace_lo_c8826afc.jpg';
 
 const vehicleImages: Record<string, string> = {
   saloon: saloonImg,
