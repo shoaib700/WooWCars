@@ -294,7 +294,8 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
       <MapPicker 
         open={mapOpen} 
         onOpenChange={setMapOpen} 
-        onSelectLocation={handleMapSelect} 
+        onSelectLocation={handleMapSelect}
+        searchAddress={inputValue}
       />
     </div>
   );

@@ -21,6 +21,7 @@ interface MapPickerProps {
   onSelectLocation: (lat: number, lng: number) => void;
   initialLat?: number;
   initialLng?: number;
+  searchAddress?: string;
 }
 
 function LocationMarker({ position, setPosition }: { position: L.LatLng | null, setPosition: (pos: L.LatLng) => void }) {
@@ -35,16 +36,34 @@ function LocationMarker({ position, setPosition }: { position: L.LatLng | null, 
   );
 }
 
-export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 51.505, initialLng = -0.09 }: MapPickerProps) {
+export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 51.505, initialLng = -0.09, searchAddress }: MapPickerProps) {
   const [position, setPosition] = useState<L.LatLng | null>(null);
+  const [mapCenter, setMapCenter] = useState<[number, number]>([initialLat, initialLng]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      // Reset position when opening if needed, or set to initial
-      // setPosition(new L.LatLng(initialLat, initialLng)); 
-      // Actually let's start with no pin or center pin? Let's start with no pin until clicked or dragged
+    if (open && searchAddress && searchAddress.length > 3) {
+      setLoading(true);
+      fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchAddress)}&countrycodes=gb&format=jsonv2&limit=1`,
+        { headers: { 'Accept': 'application/json' } }
+      )
+        .then(res => res.json())
+        .then(data => {
+          if (Array.isArray(data) && data.length > 0) {
+            const lat = parseFloat(data[0].lat);
+            const lng = parseFloat(data[0].lon);
+            setMapCenter([lat, lng]);
+            setPosition(new L.LatLng(lat, lng));
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    } else if (open) {
+      setMapCenter([initialLat, initialLng]);
+      setPosition(null);
     }
-  }, [open]);
+  }, [open, searchAddress]);
 
   const handleConfirm = () => {
     if (position) {
@@ -64,9 +83,15 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
         </DialogHeader>
         
         <div className="h-[400px] w-full relative">
+          {loading && (
+            <div className="absolute inset-0 bg-black/50 z-[500] flex items-center justify-center">
+              <div className="text-white text-sm">Finding location...</div>
+            </div>
+          )}
           <MapContainer 
-            center={[initialLat, initialLng]} 
-            zoom={13} 
+            key={`${mapCenter[0]}-${mapCenter[1]}`}
+            center={mapCenter} 
+            zoom={15} 
             scrollWheelZoom={true}
             className="w-full h-full"
           >
