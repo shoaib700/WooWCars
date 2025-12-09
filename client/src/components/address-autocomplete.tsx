@@ -228,9 +228,22 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
         </Button>
       </div>
 
-      {showDropdown && suggestions.length > 0 && (
+      {showDropdown && (suggestions.length > 0 || inputValue.length >= 3) && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl z-50 max-h-64 overflow-y-auto">
           <div className="p-1">
+            {inputValue.length >= 3 && (
+              <div
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(inputValue);
+                }}
+                className="flex items-center gap-2 px-3 py-2 text-white bg-primary/10 hover:bg-primary/20 cursor-pointer rounded-md transition-colors border border-primary/30 mb-1"
+                data-testid="suggestion-custom"
+              >
+                <MapPin className="w-4 h-4 text-primary shrink-0" />
+                <span className="text-sm font-medium">Use: "{inputValue}"</span>
+              </div>
+            )}
             {suggestions.map((suggestion, index) => (
               <div
                 key={`${suggestion.label}-${index}`}
