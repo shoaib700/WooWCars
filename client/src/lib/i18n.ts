@@ -392,6 +392,14 @@ const resources = {
   }
 };
 
+const countryToLanguage: Record<string, string> = {
+  'SA': 'ar', 'AE': 'ar', 'QA': 'ar', 'KW': 'ar', 'BH': 'ar', 'OM': 'ar', 'EG': 'ar', 'JO': 'ar', 'LB': 'ar',
+  'FR': 'fr', 'BE': 'fr', 'CH': 'fr', 'CA': 'fr',
+  'DE': 'de', 'AT': 'de',
+  'CN': 'zh', 'TW': 'zh', 'HK': 'zh', 'SG': 'zh',
+  'ES': 'es', 'MX': 'es', 'AR': 'es', 'CO': 'es', 'CL': 'es', 'PE': 'es',
+};
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
@@ -403,9 +411,28 @@ i18n
       escapeValue: false,
     },
     detection: {
-      order: ['localStorage', 'querystring', 'cookie'],
+      order: ['localStorage', 'querystring'],
       caches: ['localStorage'],
     }
   });
+
+const detectLanguageByIP = async () => {
+  const savedLang = localStorage.getItem('i18nextLng');
+  if (savedLang) return;
+  
+  try {
+    const response = await fetch('https://ipapi.co/json/', { 
+      signal: AbortSignal.timeout(3000) 
+    });
+    const data = await response.json();
+    const countryCode = data.country_code;
+    const detectedLang = countryToLanguage[countryCode] || 'en';
+    i18n.changeLanguage(detectedLang);
+  } catch {
+    // Keep English as default on error
+  }
+};
+
+detectLanguageByIP();
 
 export default i18n;

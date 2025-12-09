@@ -112,17 +112,18 @@ export default function Home() {
               {/* Language Selector */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="text-white/70 hover:text-white">
+                  <Button variant="ghost" size="sm" className="text-white/70 hover:text-white gap-1">
                     <Languages className="w-4 h-4" />
+                    <span className="uppercase font-medium">{i18n.language.substring(0, 2)}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="bg-black/90 border-white/10 text-white">
-                  <DropdownMenuItem onClick={() => changeLanguage('en')}>English</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => changeLanguage('ar')}>العربية (Arabic)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => changeLanguage('fr')}>Français (French)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => changeLanguage('de')}>Deutsch (German)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => changeLanguage('zh')}>中文 (Chinese)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => changeLanguage('es')}>Español (Spanish)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('en')}>🇬🇧 English</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('ar')}>🇸🇦 العربية (Arabic)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('fr')}>🇫🇷 Français (French)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('de')}>🇩🇪 Deutsch (German)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('zh')}>🇨🇳 中文 (Chinese)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('es')}>🇪🇸 Español (Spanish)</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
