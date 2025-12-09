@@ -41,6 +41,7 @@ export default function BookingWidget() {
   const locationForm = useForm<z.infer<typeof locationSchema>>({
     resolver: zodResolver(locationSchema),
     defaultValues: {
+      pickup: "Reigate, Surrey",
       date: new Date(),
       time: "12:00",
     },
