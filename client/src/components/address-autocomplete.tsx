@@ -1,75 +1,41 @@
-import { useState, useEffect } from "react";
-import { Check, ChevronsUpDown, MapPin, Plane, Train, Map as MapIcon } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Check, MapPin, Plane, Train, Search, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { MapPicker } from "@/components/map-picker";
+import { Input } from "@/components/ui/input";
 
-const LOCATIONS = [
-  { value: "heathrow_t5", label: "Heathrow Airport (LHR) - Terminal 5", type: "airport" },
-  { value: "heathrow_t23", label: "Heathrow Airport (LHR) - Terminals 2 & 3", type: "airport" },
-  { value: "heathrow_t4", label: "Heathrow Airport (LHR) - Terminal 4", type: "airport" },
-  { value: "gatwick_n", label: "Gatwick Airport (LGW) - North Terminal", type: "airport" },
-  { value: "gatwick_s", label: "Gatwick Airport (LGW) - South Terminal", type: "airport" },
-  { value: "stansted", label: "Stansted Airport (STN)", type: "airport" },
-  { value: "luton", label: "Luton Airport (LTN)", type: "airport" },
-  { value: "city", label: "London City Airport (LCY)", type: "airport" },
-  { value: "victoria", label: "Victoria Station, London", type: "station" },
-  { value: "paddington", label: "Paddington Station, London", type: "station" },
-  { value: "kings_cross", label: "King's Cross St. Pancras", type: "station" },
-  { value: "waterloo", label: "Waterloo Station", type: "station" },
-  { value: "euston", label: "Euston Station, London", type: "station" },
-  { value: "liverpool_st", label: "Liverpool Street Station, London", type: "station" },
-  { value: "london_eye", label: "London Eye, Riverside Building", type: "landmark" },
-  { value: "shard", label: "The Shard, London Bridge St", type: "landmark" },
-  { value: "harrods", label: "Harrods, Brompton Rd", type: "landmark" },
-  { value: "ritz", label: "The Ritz Hotel, Piccadilly", type: "landmark" },
-  { value: "savoy", label: "The Savoy, Strand", type: "landmark" },
-  { value: "sw1a_1aa", label: "SW1A 1AA - Buckingham Palace, London", type: "postcode" },
-  { value: "sw1a_2aa", label: "SW1A 2AA - 10 Downing Street, London", type: "postcode" },
-  { value: "w1k_7aa", label: "W1K 7AA - Mayfair, London", type: "postcode" },
-  { value: "ec1a_1bb", label: "EC1A 1BB - Barbican, London", type: "postcode" },
-  { value: "e1_6an", label: "E1 6AN - Whitechapel, London", type: "postcode" },
-  { value: "n1_9gu", label: "N1 9GU - Islington, London", type: "postcode" },
-  { value: "nw1_4np", label: "NW1 4NP - Camden Town, London", type: "postcode" },
-  { value: "se1_7pb", label: "SE1 7PB - Southwark, London", type: "postcode" },
-  { value: "w2_2ea", label: "W2 2EA - Bayswater, London", type: "postcode" },
-  { value: "wc2n_5dn", label: "WC2N 5DN - Charing Cross, London", type: "postcode" },
-  { value: "tw6_1ew", label: "TW6 1EW - Heathrow, London", type: "postcode" },
-  { value: "ub7_0hj", label: "UB7 0HJ - West Drayton, London", type: "postcode" },
-  { value: "cr0_1nr", label: "CR0 1NR - Croydon, London", type: "postcode" },
-  { value: "rm1_1aa", label: "RM1 1AA - Romford, Essex", type: "postcode" },
-  { value: "da1_1aa", label: "DA1 1AA - Dartford, Kent", type: "postcode" },
-  { value: "kt1_1aa", label: "KT1 1AA - Kingston upon Thames", type: "postcode" },
-  { value: "sm1_1aa", label: "SM1 1AA - Sutton, London", type: "postcode" },
-  { value: "ha1_1aa", label: "HA1 1AA - Harrow, London", type: "postcode" },
-  { value: "wd17_1aa", label: "WD17 1AA - Watford, Hertfordshire", type: "postcode" },
-  { value: "en1_1aa", label: "EN1 1AA - Enfield, London", type: "postcode" },
-  { value: "ig1_1aa", label: "IG1 1AA - Ilford, London", type: "postcode" },
-  { value: "oxford", label: "Oxford City Centre", type: "city" },
-  { value: "cambridge", label: "Cambridge City Centre", type: "city" },
-  { value: "brighton", label: "Brighton City Centre", type: "city" },
-  { value: "reading", label: "Reading City Centre", type: "city" },
-  { value: "slough", label: "Slough Town Centre", type: "city" },
-  { value: "windsor", label: "Windsor Town Centre", type: "city" },
-  { value: "guildford", label: "Guildford Town Centre", type: "city" },
-  { value: "bath", label: "Bath City Centre", type: "city" },
-  { value: "bristol", label: "Bristol City Centre", type: "city" },
-  { value: "birmingham", label: "Birmingham City Centre", type: "city" },
-  { value: "manchester", label: "Manchester City Centre", type: "city" },
+const PRESET_LOCATIONS = [
+  { label: "Heathrow Airport (LHR) - Terminal 5", type: "airport" },
+  { label: "Heathrow Airport (LHR) - Terminals 2 & 3", type: "airport" },
+  { label: "Heathrow Airport (LHR) - Terminal 4", type: "airport" },
+  { label: "Gatwick Airport (LGW) - North Terminal", type: "airport" },
+  { label: "Gatwick Airport (LGW) - South Terminal", type: "airport" },
+  { label: "Stansted Airport (STN)", type: "airport" },
+  { label: "Luton Airport (LTN)", type: "airport" },
+  { label: "London City Airport (LCY)", type: "airport" },
+  { label: "Victoria Station, London", type: "station" },
+  { label: "Paddington Station, London", type: "station" },
+  { label: "King's Cross St. Pancras", type: "station" },
+  { label: "Waterloo Station", type: "station" },
+  { label: "Euston Station, London", type: "station" },
+  { label: "Liverpool Street Station, London", type: "station" },
+  { label: "London Eye, Riverside Building", type: "landmark" },
+  { label: "The Shard, London Bridge St", type: "landmark" },
+  { label: "Harrods, Brompton Rd", type: "landmark" },
+  { label: "Oxford City Centre", type: "city" },
+  { label: "Cambridge City Centre", type: "city" },
+  { label: "Brighton City Centre", type: "city" },
+  { label: "Reading City Centre", type: "city" },
+  { label: "Bath City Centre", type: "city" },
+  { label: "Bristol City Centre", type: "city" },
+  { label: "Birmingham City Centre", type: "city" },
+  { label: "Manchester City Centre", type: "city" },
 ];
+
+interface PostcodeSuggestion {
+  postcode: string;
+  admin_district: string;
+  region: string;
+}
 
 interface AddressAutocompleteProps {
   value: string;
@@ -79,122 +45,163 @@ interface AddressAutocompleteProps {
 }
 
 export function AddressAutocomplete({ value, onChange, placeholder, icon }: AddressAutocompleteProps) {
-  const [open, setOpen] = useState(false);
-  const [mapOpen, setMapOpen] = useState(false);
-  const [inputValue, setInputValue] = useState(value);
+  const [inputValue, setInputValue] = useState(value || "");
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [suggestions, setSuggestions] = useState<{ label: string; type: string }[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  // Sync internal state if external value changes
   useEffect(() => {
-    setInputValue(value);
+    if (value !== inputValue) {
+      setInputValue(value || "");
+    }
   }, [value]);
 
-  const handleMapSelect = (lat: number, lng: number) => {
-    // In a real app, we would reverse geocode here.
-    // For mockup, we'll format coordinates nicely
-    const locString = `Pinned Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-    setInputValue(locString);
-    onChange(locString);
+  const searchPostcodes = useCallback(async (query: string) => {
+    if (query.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+
+    const queryLower = query.toLowerCase();
+    
+    const filteredPresets = PRESET_LOCATIONS.filter(loc => 
+      loc.label.toLowerCase().includes(queryLower)
+    );
+
+    const isPostcodePattern = /^[a-zA-Z]{1,2}[0-9]/.test(query);
+    
+    if (isPostcodePattern && query.length >= 2) {
+      setLoading(true);
+      try {
+        const response = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(query)}/autocomplete`);
+        const data = await response.json();
+        
+        if (data.result && Array.isArray(data.result)) {
+          const postcodeSuggestions = data.result.slice(0, 5).map((pc: string) => ({
+            label: pc,
+            type: "postcode"
+          }));
+          setSuggestions([...postcodeSuggestions, ...filteredPresets.slice(0, 5)]);
+        } else {
+          setSuggestions(filteredPresets.slice(0, 10));
+        }
+      } catch (error) {
+        setSuggestions(filteredPresets.slice(0, 10));
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      setSuggestions(filteredPresets.slice(0, 10));
+    }
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      if (inputValue && showDropdown) {
+        searchPostcodes(inputValue);
+      }
+    }, 300);
+    return () => clearTimeout(timeoutId);
+  }, [inputValue, showDropdown, searchPostcodes]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setInputValue(val);
+    onChange(val);
+    if (!showDropdown) {
+      setShowDropdown(true);
+    }
+  };
+
+  const handleSelect = (label: string) => {
+    setInputValue(label);
+    onChange(label);
+    setShowDropdown(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      setShowDropdown(false);
+    }
+    if (e.key === 'Escape') {
+      setShowDropdown(false);
+    }
+  };
+
+  const handleFocus = () => {
+    setShowDropdown(true);
+    if (inputValue) {
+      searchPostcodes(inputValue);
+    } else {
+      setSuggestions(PRESET_LOCATIONS.slice(0, 10));
+    }
+  };
+
+  const handleBlur = () => {
+    setTimeout(() => setShowDropdown(false), 200);
   };
 
   return (
-    <div className="relative w-full flex gap-2">
-      <div className="relative flex-1">
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <div className="relative">
-              {icon && <div className="absolute left-3 top-3 w-4 h-4 text-primary z-10 pointer-events-none">{icon}</div>}
-              <Button
-                variant="outline"
-                role="combobox"
-                aria-expanded={open}
-                className={cn(
-                  "w-full justify-between text-left font-normal bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white h-10",
-                  icon ? "pl-10" : "pl-3",
-                  !inputValue && "text-muted-foreground"
-                )}
-              >
-                <span className="truncate">{inputValue || placeholder}</span>
-              </Button>
-            </div>
-          </PopoverTrigger>
-          <PopoverContent className="w-[300px] sm:w-[400px] p-0 bg-zinc-950 border-zinc-800 text-white" align="start">
-            <Command className="bg-transparent">
-              <CommandInput 
-                placeholder="Search airport, postcode or landmark..." 
-                className="h-9 border-none focus:ring-0 text-white placeholder:text-white/40"
-                value={inputValue}
-                onValueChange={(val) => {
-                  setInputValue(val);
-                  onChange(val);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && inputValue.length >= 3) {
-                    e.preventDefault();
-                    onChange(inputValue);
-                    setOpen(false);
-                  }
-                }}
-              />
-              <CommandList>
-                <CommandEmpty>
-                  <div className="p-4 text-center">
-                    <p className="text-white/60 text-sm mb-2">Type any UK address or postcode</p>
-                    <p className="text-white/40 text-xs">Or use the map button to pin your location</p>
-                  </div>
-                </CommandEmpty>
-                <CommandGroup heading="Suggestions">
-                  {LOCATIONS.map((location) => (
-                    <CommandItem
-                      key={location.value}
-                      value={location.label}
-                      onSelect={(currentValue) => {
-                        setInputValue(currentValue);
-                        onChange(currentValue);
-                        setOpen(false);
-                      }}
-                      className="text-white hover:bg-white/10 cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                         {location.type === 'airport' && <Plane className="w-3 h-3 text-primary" />}
-                         {location.type === 'station' && <Train className="w-3 h-3 text-orange-400" />}
-                         {location.type === 'postcode' && <MapPin className="w-3 h-3 text-blue-400" />}
-                         {(location.type === 'landmark' || location.type === 'city') && <MapPin className="w-3 h-3 text-white/50" />}
-                         {location.label}
-                      </div>
-                      <Check
-                        className={cn(
-                          "ml-auto h-4 w-4",
-                          inputValue === location.label ? "opacity-100" : "opacity-0"
-                        )}
-                      />
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-                <div className="px-3 py-2 border-t border-white/10">
-                  <p className="text-[10px] text-white/40 text-center">Type any postcode (e.g. SW1A 1AA) and press Enter</p>
-                </div>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
+    <div className="relative w-full">
+      <div className="relative">
+        {icon && (
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary z-10 pointer-events-none">
+            {icon}
+          </div>
+        )}
+        <Input
+          type="text"
+          value={inputValue}
+          onChange={handleInputChange}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder || "Type address or postcode..."}
+          className={cn(
+            "w-full bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50 h-10",
+            icon ? "pl-10" : "pl-3"
+          )}
+          data-testid="input-address"
+        />
+        {loading && (
+          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+            <Loader2 className="w-4 h-4 text-primary animate-spin" />
+          </div>
+        )}
       </div>
-      
-      <Button 
-        type="button"
-        size="icon" 
-        variant="outline" 
-        className="shrink-0 bg-white/5 border-white/10 text-primary hover:bg-primary/20 hover:text-primary hover:border-primary/50"
-        onClick={() => setMapOpen(true)}
-        title="Pin on Map"
-      >
-        <MapIcon className="w-4 h-4" />
-      </Button>
 
-      <MapPicker 
-        open={mapOpen} 
-        onOpenChange={setMapOpen} 
-        onSelectLocation={handleMapSelect} 
-      />
+      {showDropdown && suggestions.length > 0 && (
+        <div className="absolute top-full left-0 right-0 mt-1 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl z-50 max-h-64 overflow-y-auto">
+          <div className="p-1">
+            {suggestions.map((suggestion, index) => (
+              <div
+                key={`${suggestion.label}-${index}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(suggestion.label);
+                }}
+                className="flex items-center gap-2 px-3 py-2 text-white hover:bg-white/10 cursor-pointer rounded-md transition-colors"
+                data-testid={`suggestion-${index}`}
+              >
+                {suggestion.type === 'airport' && <Plane className="w-4 h-4 text-primary shrink-0" />}
+                {suggestion.type === 'station' && <Train className="w-4 h-4 text-orange-400 shrink-0" />}
+                {suggestion.type === 'postcode' && <MapPin className="w-4 h-4 text-blue-400 shrink-0" />}
+                {(suggestion.type === 'landmark' || suggestion.type === 'city') && <MapPin className="w-4 h-4 text-white/50 shrink-0" />}
+                <span className="text-sm truncate">{suggestion.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showDropdown && inputValue.length >= 2 && suggestions.length === 0 && !loading && (
+        <div className="absolute top-full left-0 right-0 mt-1 bg-zinc-950 border border-zinc-800 rounded-lg shadow-xl z-50 p-4">
+          <p className="text-white/60 text-sm text-center">No matches found</p>
+          <p className="text-white/40 text-xs text-center mt-1">You can type any address and continue</p>
+        </div>
+      )}
     </div>
   );
 }
