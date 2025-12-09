@@ -1,7 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
-import { Check, MapPin, Plane, Train, Search, Loader2 } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { MapPin, Plane, Train, Loader2, Map as MapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { MapPicker } from "@/components/map-picker";
 
 const PRESET_LOCATIONS = [
   { label: "Heathrow Airport (LHR) - Terminal 5", type: "airport" },
@@ -31,12 +33,6 @@ const PRESET_LOCATIONS = [
   { label: "Manchester City Centre", type: "city" },
 ];
 
-interface PostcodeSuggestion {
-  postcode: string;
-  admin_district: string;
-  region: string;
-}
-
 interface AddressAutocompleteProps {
   value: string;
   onChange: (value: string) => void;
@@ -49,6 +45,8 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
   const [showDropdown, setShowDropdown] = useState(false);
   const [suggestions, setSuggestions] = useState<{ label: string; type: string }[]>([]);
   const [loading, setLoading] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const lastFetchTime = useRef(0);
 
   useEffect(() => {
     if (value !== inputValue) {
@@ -56,53 +54,76 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
     }
   }, [value]);
 
-  const searchPostcodes = useCallback(async (query: string) => {
+  const searchAddresses = useCallback(async (query: string) => {
     if (query.length < 2) {
-      setSuggestions([]);
+      setSuggestions(PRESET_LOCATIONS.slice(0, 8));
       return;
     }
 
     const queryLower = query.toLowerCase();
-    
     const filteredPresets = PRESET_LOCATIONS.filter(loc => 
       loc.label.toLowerCase().includes(queryLower)
     );
 
     const isPostcodePattern = /^[a-zA-Z]{1,2}[0-9]/.test(query);
     
-    if (isPostcodePattern && query.length >= 2) {
-      setLoading(true);
-      try {
-        const response = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(query)}/autocomplete`);
-        const data = await response.json();
-        
-        if (data.result && Array.isArray(data.result)) {
-          const postcodeSuggestions = data.result.slice(0, 5).map((pc: string) => ({
-            label: pc,
-            type: "postcode"
-          }));
-          setSuggestions([...postcodeSuggestions, ...filteredPresets.slice(0, 5)]);
-        } else {
-          setSuggestions(filteredPresets.slice(0, 10));
+    const now = Date.now();
+    if (now - lastFetchTime.current < 1000) {
+      setSuggestions(filteredPresets.slice(0, 8));
+      return;
+    }
+    
+    setLoading(true);
+    lastFetchTime.current = now;
+
+    try {
+      const results: { label: string; type: string }[] = [];
+
+      if (isPostcodePattern) {
+        const pcResponse = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(query)}/autocomplete`);
+        const pcData = await pcResponse.json();
+        if (pcData.result && Array.isArray(pcData.result)) {
+          pcData.result.slice(0, 5).forEach((pc: string) => {
+            results.push({ label: pc, type: "postcode" });
+          });
         }
-      } catch (error) {
-        setSuggestions(filteredPresets.slice(0, 10));
-      } finally {
-        setLoading(false);
       }
-    } else {
-      setSuggestions(filteredPresets.slice(0, 10));
+
+      const addressResponse = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&countrycodes=gb&format=jsonv2&addressdetails=1&limit=5`,
+        {
+          headers: {
+            'Accept': 'application/json',
+          }
+        }
+      );
+      const addressData = await addressResponse.json();
+      
+      if (Array.isArray(addressData)) {
+        addressData.forEach((place: any) => {
+          const displayName = place.display_name;
+          if (displayName && !results.some(r => r.label === displayName)) {
+            results.push({ label: displayName, type: "address" });
+          }
+        });
+      }
+
+      setSuggestions([...results, ...filteredPresets.slice(0, 3)]);
+    } catch (error) {
+      setSuggestions(filteredPresets.slice(0, 8));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       if (inputValue && showDropdown) {
-        searchPostcodes(inputValue);
+        searchAddresses(inputValue);
       }
-    }, 300);
+    }, 400);
     return () => clearTimeout(timeoutId);
-  }, [inputValue, showDropdown, searchPostcodes]);
+  }, [inputValue, showDropdown, searchAddresses]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -133,9 +154,9 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
   const handleFocus = () => {
     setShowDropdown(true);
     if (inputValue) {
-      searchPostcodes(inputValue);
+      searchAddresses(inputValue);
     } else {
-      setSuggestions(PRESET_LOCATIONS.slice(0, 10));
+      setSuggestions(PRESET_LOCATIONS.slice(0, 8));
     }
   };
 
@@ -143,33 +164,68 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
     setTimeout(() => setShowDropdown(false), 200);
   };
 
+  const handleMapSelect = async (lat: number, lng: number) => {
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=jsonv2`,
+        { headers: { 'Accept': 'application/json' } }
+      );
+      const data = await response.json();
+      if (data.display_name) {
+        setInputValue(data.display_name);
+        onChange(data.display_name);
+      } else {
+        const locString = `Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        setInputValue(locString);
+        onChange(locString);
+      }
+    } catch {
+      const locString = `Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      setInputValue(locString);
+      onChange(locString);
+    }
+  };
+
   return (
     <div className="relative w-full">
-      <div className="relative">
-        {icon && (
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary z-10 pointer-events-none">
-            {icon}
-          </div>
-        )}
-        <Input
-          type="text"
-          value={inputValue}
-          onChange={handleInputChange}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder || "Type address or postcode..."}
-          className={cn(
-            "w-full bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50 h-10",
-            icon ? "pl-10" : "pl-3"
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          {icon && (
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary z-10 pointer-events-none">
+              {icon}
+            </div>
           )}
-          data-testid="input-address"
-        />
-        {loading && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2">
-            <Loader2 className="w-4 h-4 text-primary animate-spin" />
-          </div>
-        )}
+          <Input
+            type="text"
+            value={inputValue}
+            onChange={handleInputChange}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder || "Type address or postcode..."}
+            className={cn(
+              "w-full bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50 h-10",
+              icon ? "pl-10" : "pl-3"
+            )}
+            data-testid="input-address"
+          />
+          {loading && (
+            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+              <Loader2 className="w-4 h-4 text-primary animate-spin" />
+            </div>
+          )}
+        </div>
+        
+        <Button 
+          type="button"
+          size="icon" 
+          variant="outline" 
+          className="shrink-0 bg-white/5 border-white/10 text-primary hover:bg-primary/20 hover:text-primary hover:border-primary/50"
+          onClick={() => setMapOpen(true)}
+          title="Pin on Map"
+        >
+          <MapIcon className="w-4 h-4" />
+        </Button>
       </div>
 
       {showDropdown && suggestions.length > 0 && (
@@ -188,10 +244,22 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
                 {suggestion.type === 'airport' && <Plane className="w-4 h-4 text-primary shrink-0" />}
                 {suggestion.type === 'station' && <Train className="w-4 h-4 text-orange-400 shrink-0" />}
                 {suggestion.type === 'postcode' && <MapPin className="w-4 h-4 text-blue-400 shrink-0" />}
+                {suggestion.type === 'address' && <MapPin className="w-4 h-4 text-green-400 shrink-0" />}
                 {(suggestion.type === 'landmark' || suggestion.type === 'city') && <MapPin className="w-4 h-4 text-white/50 shrink-0" />}
                 <span className="text-sm truncate">{suggestion.label}</span>
               </div>
             ))}
+          </div>
+          <div 
+            className="border-t border-zinc-800 p-2 flex items-center gap-2 text-white/60 hover:bg-white/5 cursor-pointer"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setMapOpen(true);
+              setShowDropdown(false);
+            }}
+          >
+            <MapIcon className="w-4 h-4 text-primary" />
+            <span className="text-sm">Pin location on map</span>
           </div>
         </div>
       )}
@@ -202,6 +270,12 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
           <p className="text-white/40 text-xs text-center mt-1">You can type any address and continue</p>
         </div>
       )}
+
+      <MapPicker 
+        open={mapOpen} 
+        onOpenChange={setMapOpen} 
+        onSelectLocation={handleMapSelect} 
+      />
     </div>
   );
 }
