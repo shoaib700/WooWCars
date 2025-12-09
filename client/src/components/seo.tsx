@@ -9,13 +9,13 @@ interface SEOProps {
 }
 
 export function SEO({ 
-  title = "Heathrow Airport Minicabs | Official Online Booking", 
-  description = "Book reliable, fixed-price minicabs to and from London Heathrow Airport (LHR). Professional drivers, flight monitoring, and meet & greet included.",
-  keywords = ["heathrow minicab", "taxi to heathrow", "heathrow airport transfer", "london heathrow car service", "minicab booking heathrow"],
-  canonicalUrl = "https://heathrow-minicab.replit.app",
+  title = "London Transfer Network | Premium Airport Transfers & UK Tours", 
+  description = "Reliable airport transfers to Heathrow, Gatwick, Stansted, Luton & City. Fixed price long-distance travel and tour packages across the UK.",
+  keywords = ["london airport transfer", "heathrow taxi", "gatwick minicab", "stansted transfer", "luton taxi", "london city airport car", "uk tour packages", "long distance taxi london"],
+  canonicalUrl = "https://london-transfer-network.replit.app",
   ogImage = "/attached_assets/hero-bg.png"
 }: SEOProps) {
-  const siteTitle = "HeathrowExec";
+  const siteTitle = "London Transfer Network";
   const fullTitle = title === siteTitle ? title : `${title} | ${siteTitle}`;
 
   useEffect(() => {
@@ -61,16 +61,15 @@ export function SEO({
     const structuredData = {
       "@context": "https://schema.org",
       "@type": "TaxiService",
-      "name": "Heathrow Executive Transfers",
+      "name": "London Transfer Network",
       "image": canonicalUrl + ogImage,
       "telephone": "+442012345678",
-      "email": "bookings@heathrowexec.com",
+      "email": "bookings@londontransfernetwork.com",
       "priceRange": "££",
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": "Heathrow Airport",
-        "addressLocality": "Hounslow",
-        "postalCode": "TW6 1AP",
+        "streetAddress": "London",
+        "addressLocality": "London",
         "addressCountry": "UK"
       },
       "areaServed": {
@@ -79,7 +78,7 @@ export function SEO({
       },
       "provider": {
         "@type": "Organization",
-        "name": "HeathrowExec"
+        "name": "London Transfer Network"
       },
       "potentialAction": {
         "@type": "ReserveAction",

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { CalendarIcon, Clock, MapPin, Navigation, ArrowRight, CheckCircle2, Car, Users, Briefcase, CreditCard, ChevronLeft, Plane, Gift, Share2, Copy } from "lucide-react";
+import { CalendarIcon, Clock, MapPin, Navigation, ArrowRight, CheckCircle2, Car, Users, Briefcase, CreditCard, ChevronLeft, Plane, Gift, Share2, Copy, Luggage } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,21 @@ import { VEHICLES, VehicleType } from "@/lib/mock-data";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+
+// Import vehicle images
+import saloonImg from '@assets/generated_images/modern_white_saloon_car_side_profile_studio_shot.png';
+import estateImg from '@assets/generated_images/modern_estate_car_side_profile_studio_shot.png';
+import executiveImg from '@assets/generated_images/luxury_executive_black_car_side_profile_studio_shot.png';
+import mpvImg from '@assets/generated_images/silver_mpv_6_seater_side_profile_studio_shot.png';
+import minibusImg from '@assets/generated_images/black_8_seater_minibus_side_profile_studio_shot.png';
+
+const vehicleImages: Record<string, string> = {
+  saloon: saloonImg,
+  estate: estateImg,
+  executive: executiveImg,
+  mpv: mpvImg,
+  minibus: minibusImg
+};
 
 // Validation Schemas
 const locationSchema = z.object({
@@ -45,7 +60,7 @@ export default function BookingWidget() {
   const locationForm = useForm<z.infer<typeof locationSchema>>({
     resolver: zodResolver(locationSchema),
     defaultValues: {
-      pickup: "Heathrow Airport (LHR)",
+      pickup: "London Heathrow (LHR)",
       date: new Date(),
       time: "12:00",
     },
@@ -74,7 +89,7 @@ export default function BookingWidget() {
   };
   
   const copyReferral = () => {
-    navigator.clipboard.writeText("HEATHROW10");
+    navigator.clipboard.writeText("LONDON10");
     toast({
       title: "Code Copied!",
       description: "Share this code with friends for 10% off.",
@@ -87,7 +102,7 @@ export default function BookingWidget() {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto relative z-10">
+    <div className="w-full max-w-lg mx-auto relative z-10">
       <div className="glass-card rounded-2xl overflow-hidden backdrop-blur-xl bg-black/60 border border-white/10 shadow-2xl">
         
         {/* Header */}
@@ -98,7 +113,7 @@ export default function BookingWidget() {
                 {step === 4 ? <CheckCircle2 className="w-6 h-6" /> : <Plane className="w-6 h-6" />}
               </span>
               {step === 1 && "Start Your Journey"}
-              {step === 2 && "Choose Vehicle"}
+              {step === 2 && "Choose Your Car"}
               {step === 3 && "Passenger Details"}
               {step === 4 && "Booking Confirmed"}
             </h2>
@@ -149,11 +164,11 @@ export default function BookingWidget() {
                       name="pickup"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Pickup (Airport or Postcode)</FormLabel>
+                          <FormLabel className="text-white/80">Pickup (Airport, Postcode or City)</FormLabel>
                           <div className="relative">
                             <MapPin className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
-                              <Input placeholder="Enter pickup address..." className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
+                              <Input placeholder="e.g. Heathrow Terminal 5" className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
                             </FormControl>
                           </div>
                           <FormMessage />
@@ -170,7 +185,7 @@ export default function BookingWidget() {
                           <div className="relative">
                             <Navigation className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
-                              <Input placeholder="Enter destination..." className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
+                              <Input placeholder="e.g. Oxford, UK" className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
                             </FormControl>
                           </div>
                           <FormMessage />
@@ -273,45 +288,49 @@ export default function BookingWidget() {
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
-                className="space-y-3"
+                className="space-y-4"
               >
                 {VEHICLES.map((vehicle) => (
                   <div
                     key={vehicle.id}
                     onClick={() => onVehicleSelect(vehicle)}
-                    className="group cursor-pointer rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 hover:border-primary/50 transition-all duration-300"
+                    className="group cursor-pointer rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 hover:border-primary/50 transition-all duration-300 relative overflow-hidden"
                   >
-                    <div className="flex justify-between items-center mb-2">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
-                          {vehicle.id.includes('mpv') ? <Users className="w-5 h-5" /> : <Car className="w-5 h-5" />}
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-white">{vehicle.name}</h3>
-                          <div className="flex items-center gap-3 text-xs text-white/50">
-                            <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {vehicle.capacity}</span>
-                            <span className="flex items-center gap-1"><Briefcase className="w-3 h-3" /> {vehicle.luggage}</span>
-                          </div>
-                        </div>
+                    <div className="flex flex-col sm:flex-row gap-4 items-center">
+                      <div className="w-full sm:w-32 h-20 shrink-0 bg-white/5 rounded-lg overflow-hidden flex items-center justify-center p-2">
+                        <img 
+                          src={vehicleImages[vehicle.image]} 
+                          alt={vehicle.name}
+                          className="w-full h-full object-contain"
+                        />
                       </div>
-                      <div className="text-right">
-                        <span className="block text-xl font-bold text-primary">£{getPrice(vehicle.basePrice)}</span>
-                        <span className="text-xs text-white/40">Fixed Price</span>
+                      
+                      <div className="flex-1 text-center sm:text-left">
+                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1">
+                          <h3 className="font-bold text-white text-lg">{vehicle.name}</h3>
+                          <span className="text-2xl font-bold text-primary">£{getPrice(vehicle.basePrice)}</span>
+                        </div>
+                        
+                        <div className="flex items-center justify-center sm:justify-start gap-4 text-sm text-white/60 mb-2">
+                           <div className="flex items-center gap-1 bg-black/20 px-2 py-1 rounded">
+                             <Users className="w-3 h-3 text-primary" />
+                             <span>x{vehicle.capacity}</span>
+                           </div>
+                           <div className="flex items-center gap-1 bg-black/20 px-2 py-1 rounded">
+                             <Luggage className="w-3 h-3 text-primary" />
+                             <span>x{vehicle.luggage}</span>
+                           </div>
+                        </div>
+                        
+                        <p className="text-xs text-white/50">{vehicle.description}</p>
                       </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {vehicle.features.slice(0, 2).map((feature, i) => (
-                         <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-white/60 border border-white/5">
-                           {feature}
-                         </span>
-                      ))}
                     </div>
                   </div>
                 ))}
               </motion.div>
             )}
-
-            {/* STEP 3: DETAILS */}
+            
+            {/* STEP 3 & 4 remain same ... */}
             {step === 3 && (
               <motion.div
                 key="step3"
@@ -320,8 +339,12 @@ export default function BookingWidget() {
                 exit={{ opacity: 0, x: -20 }}
               >
                 <div className="mb-6 p-4 rounded-lg bg-primary/10 border border-primary/20 flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary shrink-0">
-                    <Car className="w-6 h-6" />
+                  <div className="w-16 h-12 rounded bg-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                     <img 
+                       src={selectedVehicle ? vehicleImages[selectedVehicle.image] : ""} 
+                       alt="Selected Car" 
+                       className="w-full h-full object-contain p-1"
+                     />
                   </div>
                   <div>
                     <h4 className="font-bold text-white">{selectedVehicle?.name}</h4>
@@ -385,7 +408,7 @@ export default function BookingWidget() {
                           <div className="relative">
                             <Gift className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
-                              <Input placeholder="HEATHROW10" className="pl-10 bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                              <Input placeholder="LONDON10" className="pl-10 bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
                             </FormControl>
                           </div>
                           <FormMessage />
@@ -415,7 +438,6 @@ export default function BookingWidget() {
               </motion.div>
             )}
 
-            {/* STEP 4: SUCCESS & MARKETING */}
             {step === 4 && (
               <motion.div
                 key="step4"
@@ -442,7 +464,7 @@ export default function BookingWidget() {
                   </p>
                   <div className="flex gap-2">
                      <div className="flex-1 bg-black/40 border border-primary/30 rounded px-3 py-2 text-primary font-mono text-sm tracking-wider">
-                       HEATHROW10
+                       LONDON10
                      </div>
                      <Button size="icon" variant="outline" className="border-primary/30 hover:bg-primary/20 text-primary" onClick={copyReferral}>
                        <Copy className="w-4 h-4" />
