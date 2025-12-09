@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import BookingWidget from "@/components/booking-widget";
-import heroImage from '@assets/generated_images/luxury_black_mercedes_s-class_chauffeur_car_parked_in_foreground.png';
+import heroImage from '@assets/generated_images/luxury_car_with_london_landmarks_background.png';
 import { ShieldCheck, Clock, Award, Star, Phone, Mail, MapPin, Plane, Car, UserCheck, Search, Globe, ChevronRight, Luggage, Map, Calculator, Languages, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SEO } from "@/components/seo";
