@@ -83,7 +83,7 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
           </DialogDescription>
         </DialogHeader>
         
-        <div className="h-[350px] w-full relative flex-1">
+        <div className="w-full relative" style={{ height: '350px' }}>
           {loading && (
             <div className="absolute inset-0 bg-black/50 z-[500] flex items-center justify-center">
               <div className="text-white text-sm">Finding location...</div>
@@ -94,8 +94,7 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
             center={mapCenter} 
             zoom={15} 
             scrollWheelZoom={true}
-            className="w-full h-full"
-            style={{ zIndex: 1 }}
+            style={{ width: '100%', height: '100%', zIndex: 1 }}
           >
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
