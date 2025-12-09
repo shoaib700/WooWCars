@@ -15,6 +15,8 @@ import { VEHICLES, VehicleType } from "@/lib/mock-data";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
+import { useCurrency } from "@/lib/currency-context";
 
 // Import vehicle images
 import saloonImg from '@assets/generated_images/modern_white_saloon_car_side_profile_studio_shot.png';
@@ -55,6 +57,8 @@ export default function BookingWidget() {
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType | null>(null);
   const [bookingData, setBookingData] = useState<any>({});
   const { toast } = useToast();
+  const { t } = useTranslation();
+  const { formatPrice } = useCurrency();
 
   // Forms
   const locationForm = useForm<z.infer<typeof locationSchema>>({
@@ -92,13 +96,14 @@ export default function BookingWidget() {
     navigator.clipboard.writeText("LONDON10");
     toast({
       title: "Code Copied!",
-      description: "Share this code with friends for 10% off.",
+      description: t("booking.referral_desc"),
     });
   };
 
   // Calculate Mock Price (randomized based on vehicle base price)
   const getPrice = (base: number) => {
-    return (base + Math.floor(Math.random() * 20) + 10).toFixed(2);
+    // Just for consistent mock display, we won't randomize when using currency conversion to avoid confusion
+    return formatPrice(base + 10);
   };
 
   return (
@@ -112,10 +117,10 @@ export default function BookingWidget() {
               <span className="text-primary">
                 {step === 4 ? <CheckCircle2 className="w-6 h-6" /> : <Plane className="w-6 h-6" />}
               </span>
-              {step === 1 && "Start Your Journey"}
-              {step === 2 && "Choose Your Car"}
-              {step === 3 && "Passenger Details"}
-              {step === 4 && "Booking Confirmed"}
+              {step === 1 && t("booking.start")}
+              {step === 2 && t("booking.choose")}
+              {step === 3 && t("booking.passenger")}
+              {step === 4 && t("booking.confirmed")}
             </h2>
             {step > 1 && step < 4 && (
               <Button 
@@ -124,7 +129,7 @@ export default function BookingWidget() {
                 className="text-white/60 hover:text-white hover:bg-white/10"
                 onClick={() => setStep((prev) => (prev - 1) as BookingStep)}
               >
-                <ChevronLeft className="w-4 h-4 mr-1" /> Back
+                <ChevronLeft className="w-4 h-4 mr-1" /> {t("booking.back")}
               </Button>
             )}
           </div>
@@ -164,7 +169,7 @@ export default function BookingWidget() {
                       name="pickup"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Pickup (Airport, Postcode or City)</FormLabel>
+                          <FormLabel className="text-white/80">{t("booking.pickup")}</FormLabel>
                           <div className="relative">
                             <MapPin className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
@@ -181,7 +186,7 @@ export default function BookingWidget() {
                       name="dropoff"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Dropoff Destination</FormLabel>
+                          <FormLabel className="text-white/80">{t("booking.dropoff")}</FormLabel>
                           <div className="relative">
                             <Navigation className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
@@ -199,7 +204,7 @@ export default function BookingWidget() {
                         name="date"
                         render={({ field }) => (
                           <FormItem className="flex flex-col">
-                            <FormLabel className="text-white/80">Date</FormLabel>
+                            <FormLabel className="text-white/80">{t("booking.date")}</FormLabel>
                             <Popover>
                               <PopoverTrigger asChild>
                                 <FormControl>
@@ -242,7 +247,7 @@ export default function BookingWidget() {
                         name="time"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-white/80">Time</FormLabel>
+                            <FormLabel className="text-white/80">{t("booking.time")}</FormLabel>
                             <div className="relative">
                               <Clock className="absolute left-3 top-3 w-4 h-4 text-primary" />
                               <FormControl>
@@ -260,21 +265,21 @@ export default function BookingWidget() {
                       name="flightNumber"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Flight Number (Optional)</FormLabel>
+                          <FormLabel className="text-white/80">{t("booking.flight")}</FormLabel>
                           <div className="relative">
                             <Plane className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
                               <Input placeholder="e.g. BA123" className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
                             </FormControl>
                           </div>
-                          <p className="text-[10px] text-white/40 mt-1">We track your flight for delays automatically.</p>
+                          <p className="text-[10px] text-white/40 mt-1">{t("booking.flight_hint")}</p>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
 
                     <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
-                      See Prices & Vehicles <ArrowRight className="ml-2 w-4 h-4" />
+                      {t("booking.cta")} <ArrowRight className="ml-2 w-4 h-4" />
                     </Button>
                   </form>
                 </Form>
@@ -308,21 +313,27 @@ export default function BookingWidget() {
                       <div className="flex-1 text-center sm:text-left">
                         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1">
                           <h3 className="font-bold text-white text-lg">{vehicle.name}</h3>
-                          <span className="text-2xl font-bold text-primary">£{getPrice(vehicle.basePrice)}</span>
+                          <span className="text-2xl font-bold text-primary">{getPrice(vehicle.basePrice)}</span>
                         </div>
                         
                         <div className="flex items-center justify-center sm:justify-start gap-4 text-sm text-white/60 mb-2">
                            <div className="flex items-center gap-1 bg-black/20 px-2 py-1 rounded">
                              <Users className="w-3 h-3 text-primary" />
-                             <span>x{vehicle.capacity}</span>
+                             <span>{t("vehicle.capacity", { count: vehicle.capacity })}</span>
                            </div>
                            <div className="flex items-center gap-1 bg-black/20 px-2 py-1 rounded">
                              <Luggage className="w-3 h-3 text-primary" />
-                             <span>x{vehicle.luggage}</span>
+                             <span>{t("vehicle.luggage", { count: vehicle.luggage })}</span>
                            </div>
                         </div>
                         
-                        <p className="text-xs text-white/50">{vehicle.description}</p>
+                        <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-2">
+                          {vehicle.features.slice(0, 2).map((feature, i) => (
+                             <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-white/60 border border-white/5">
+                               {t(`vehicle.features.${feature.toLowerCase().replace(/ /g, '_').replace(/&/g, '')}` as any, feature)}
+                             </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -330,7 +341,7 @@ export default function BookingWidget() {
               </motion.div>
             )}
             
-            {/* STEP 3 & 4 remain same ... */}
+            {/* STEP 3: DETAILS */}
             {step === 3 && (
               <motion.div
                 key="step3"
@@ -361,7 +372,7 @@ export default function BookingWidget() {
                       name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Full Name</FormLabel>
+                          <FormLabel className="text-white/80">{t("booking.name")}</FormLabel>
                           <FormControl>
                             <Input placeholder="John Doe" className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
                           </FormControl>
@@ -376,7 +387,7 @@ export default function BookingWidget() {
                         name="phone"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-white/80">Phone Number</FormLabel>
+                            <FormLabel className="text-white/80">{t("booking.phone")}</FormLabel>
                             <FormControl>
                               <Input placeholder="07123 456789" className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
                             </FormControl>
@@ -389,7 +400,7 @@ export default function BookingWidget() {
                         name="email"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-white/80">Email</FormLabel>
+                            <FormLabel className="text-white/80">{t("booking.email")}</FormLabel>
                             <FormControl>
                               <Input placeholder="john@example.com" className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
                             </FormControl>
@@ -404,7 +415,7 @@ export default function BookingWidget() {
                       name="promoCode"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Promo Code (Optional)</FormLabel>
+                          <FormLabel className="text-white/80">{t("booking.promo")}</FormLabel>
                           <div className="relative">
                             <Gift className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
@@ -421,7 +432,7 @@ export default function BookingWidget() {
                       name="notes"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Driver Notes (Optional)</FormLabel>
+                          <FormLabel className="text-white/80">{t("booking.notes")}</FormLabel>
                           <FormControl>
                             <Input placeholder="Flight number, gate code, etc..." className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
                           </FormControl>
@@ -431,7 +442,7 @@ export default function BookingWidget() {
                     />
 
                     <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
-                      Confirm Booking
+                      {t("booking.confirm")}
                     </Button>
                   </form>
                 </Form>
@@ -448,19 +459,19 @@ export default function BookingWidget() {
                 <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6 text-green-500">
                   <CheckCircle2 className="w-10 h-10" />
                 </div>
-                <h3 className="text-2xl font-bold text-white mb-2">Booking Confirmed!</h3>
+                <h3 className="text-2xl font-bold text-white mb-2">{t("booking.success")}</h3>
                 <p className="text-white/60 mb-6 max-w-xs mx-auto">
-                  Confirmation sent to <span className="text-white">{bookingData.email}</span>.
+                  {t("booking.success_msg", { email: bookingData.email })}
                 </p>
                 
                 {/* AUTO MARKETING FEATURE */}
                 <div className="bg-gradient-to-r from-primary/20 to-primary/5 rounded-xl p-4 mb-6 border border-primary/20">
                   <div className="flex items-center gap-2 mb-2">
                     <Gift className="w-5 h-5 text-primary" />
-                    <h4 className="font-bold text-white text-sm">Give £10, Get £10</h4>
+                    <h4 className="font-bold text-white text-sm">{t("booking.referral_title", { amount: formatPrice(10) })}</h4>
                   </div>
                   <p className="text-xs text-white/70 mb-3 text-left">
-                    Share your unique referral code with friends. They get a discount, and you earn credit!
+                    {t("booking.referral_desc")}
                   </p>
                   <div className="flex gap-2">
                      <div className="flex-1 bg-black/40 border border-primary/30 rounded px-3 py-2 text-primary font-mono text-sm tracking-wider">
@@ -482,7 +493,7 @@ export default function BookingWidget() {
                   variant="outline"
                   className="w-full border-white/10 text-white hover:bg-white/10"
                 >
-                  Book Another Ride
+                  {t("booking.book_again")}
                 </Button>
               </motion.div>
             )}

@@ -1,18 +1,27 @@
 import { Link } from "wouter";
 import BookingWidget from "@/components/booking-widget";
 import heroImage from '@assets/generated_images/dark_cinematic_city_street_at_night_with_light_trails.png';
-import { ShieldCheck, Clock, Award, Star, Phone, Mail, MapPin, Plane, Car, UserCheck, Search, Globe, ChevronRight, Luggage, Map, Calculator } from "lucide-react";
+import { ShieldCheck, Clock, Award, Star, Phone, Mail, MapPin, Plane, Car, UserCheck, Search, Globe, ChevronRight, Luggage, Map, Calculator, Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SEO } from "@/components/seo";
 import { POPULAR_PACKAGES, AIRPORTS } from "@/lib/mock-data";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
+import { useCurrency, Currency } from "@/lib/currency-context";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export default function Home() {
   const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const { t, i18n } = useTranslation();
+  const { currency, setCurrency, formatPrice } = useCurrency();
+
+  const changeLanguage = (lng: string) => {
+    i18n.changeLanguage(lng);
+  };
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden" dir={i18n.language === 'ar' ? 'rtl' : 'ltr'}>
       <SEO />
       
       {/* Navbar */}
@@ -28,23 +37,49 @@ export default function Home() {
           </div>
           
           <div className="hidden md:flex items-center gap-8">
-            <a href="#airports" className="text-sm font-medium text-white/70 hover:text-white transition-colors">Airports</a>
-            <a href="#tours" className="text-sm font-medium text-white/70 hover:text-white transition-colors">UK Tours</a>
-            <a href="#fleet" className="text-sm font-medium text-white/70 hover:text-white transition-colors">Fleet</a>
-            <a href="#contact" className="text-sm font-medium text-white/70 hover:text-white transition-colors">Contact</a>
+            <a href="#airports" className="text-sm font-medium text-white/70 hover:text-white transition-colors">{t('nav.airports')}</a>
+            <a href="#tours" className="text-sm font-medium text-white/70 hover:text-white transition-colors">{t('nav.tours')}</a>
+            <a href="#fleet" className="text-sm font-medium text-white/70 hover:text-white transition-colors">{t('nav.fleet')}</a>
+            <a href="#contact" className="text-sm font-medium text-white/70 hover:text-white transition-colors">{t('nav.contact')}</a>
           </div>
 
           <div className="flex items-center gap-4">
-            <span className="hidden md:block text-sm font-medium text-white">
-              <Phone className="w-4 h-4 inline mr-2 text-primary" />
-              020 7123 4567
-            </span>
+            <div className="hidden md:flex items-center gap-2">
+              {/* Currency Selector */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-white/70 hover:text-white">
+                    {currency}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="bg-black/90 border-white/10 text-white">
+                  <DropdownMenuItem onClick={() => setCurrency('GBP')}>GBP (£)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('USD')}>USD ($)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('EUR')}>EUR (€)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('SAR')}>SAR (﷼)</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* Language Selector */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="text-white/70 hover:text-white">
+                    <Languages className="w-4 h-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="bg-black/90 border-white/10 text-white">
+                  <DropdownMenuItem onClick={() => changeLanguage('en')}>English</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('ar')}>العربية</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
             <Button 
               size="sm" 
               className="bg-primary text-black hover:bg-primary/90 font-bold"
               onClick={() => document.getElementById('booking-widget')?.scrollIntoView({ behavior: 'smooth' })}
             >
-              Book Now
+              {t('nav.book')}
             </Button>
           </div>
         </div>
@@ -66,32 +101,28 @@ export default function Home() {
           {/* Hero Text */}
           <div className="space-y-6 text-center lg:text-left pt-10 lg:pt-0">
             <div className="inline-block px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-2">
-              All London Airports & UK Tours
+              {t('hero.subtitle')}
             </div>
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold text-white leading-tight">
-              London Transfer <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-orange-400">
-                Network
-              </span>
+              {t('hero.title')}
             </h1>
             <p className="text-lg text-white/70 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              Premium airport transfers connecting Heathrow, Gatwick, Stansted, Luton & City Airport. 
-              Discover the UK with our bespoke long-distance tour packages.
+              {t('hero.desc')}
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start pt-4">
               <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 backdrop-blur-sm border border-white/10">
                 <Globe className="w-5 h-5 text-blue-400" />
                 <div className="text-left">
-                  <div className="text-xs text-white/40 uppercase">Nationwide Coverage</div>
-                  <div className="text-sm font-bold text-white">All UK Destinations</div>
+                  <div className="text-xs text-white/40 uppercase">{t('hero.coverage')}</div>
+                  <div className="text-sm font-bold text-white">{t('hero.all_uk')}</div>
                 </div>
               </div>
               <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 backdrop-blur-sm border border-white/10">
                 <Calculator className="w-5 h-5 text-primary" />
                 <div className="text-left">
-                  <div className="text-xs text-white/40 uppercase">Smart Pricing</div>
-                  <div className="text-sm font-bold text-white">Instant Quote</div>
+                  <div className="text-xs text-white/40 uppercase">{t('hero.pricing')}</div>
+                  <div className="text-sm font-bold text-white">{t('hero.quote')}</div>
                 </div>
               </div>
             </div>
@@ -108,10 +139,9 @@ export default function Home() {
       <section id="airports" className="py-24 bg-white/5 border-y border-white/5 relative">
         <div className="container mx-auto px-4">
           <div className="text-center mb-16 space-y-4">
-            <h2 className="text-3xl md:text-4xl font-heading font-bold text-white">Major <span className="text-primary">Airports Covered</span></h2>
+            <h2 className="text-3xl md:text-4xl font-heading font-bold text-white">{t('airports.title')}</h2>
             <p className="text-white/50 max-w-2xl mx-auto">
-              We provide fixed-price transfers to and from all major London airports.
-              Includes flight monitoring and meet & greet.
+              {t('airports.desc')}
             </p>
           </div>
 
@@ -132,13 +162,13 @@ export default function Home() {
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
             <div className="space-y-4">
-              <h2 className="text-3xl md:text-4xl font-heading font-bold text-white">Hot Destinations <span className="text-primary">& Tours</span></h2>
+              <h2 className="text-3xl md:text-4xl font-heading font-bold text-white">{t('tours.title')}</h2>
               <p className="text-white/50 max-w-2xl">
-                Explore the UK in comfort. Fixed price packages from Central London.
+                {t('tours.desc')}
               </p>
             </div>
             <Button variant="outline" className="border-white/10 text-white hover:bg-white/10">
-              View All Packages <ChevronRight className="w-4 h-4 ml-2" />
+              {t('tours.view_all')} <ChevronRight className="w-4 h-4 ml-2" />
             </Button>
           </div>
 
@@ -156,17 +186,17 @@ export default function Home() {
                      <h3 className="text-xl font-bold text-white">{pkg.destination}</h3>
                    </div>
                    <div className="absolute top-4 right-4 z-20 bg-primary text-black text-xs font-bold px-3 py-1 rounded-full">
-                     from £{pkg.price}
+                     {t('tours.from')} {formatPrice(pkg.price)}
                    </div>
                  </div>
                  <div className="p-6">
                    <p className="text-white/60 text-sm mb-4 line-clamp-2">{pkg.description}</p>
                    <div className="flex items-center justify-between">
                      <div className="flex items-center gap-2 text-xs text-white/40">
-                       <Clock className="w-3 h-3" /> Day Trip Available
+                       <Clock className="w-3 h-3" /> {t('tours.day_trip')}
                      </div>
                      <Button size="sm" variant="secondary" className="bg-white/10 hover:bg-white/20 text-white">
-                       View Details
+                       {t('tours.view_details')}
                      </Button>
                    </div>
                  </div>
@@ -190,12 +220,12 @@ export default function Home() {
                 </span>
               </div>
               <p className="text-white/40 text-sm leading-relaxed">
-                The UK's premier airport transfer network. Connecting London to the rest of the country in style and comfort.
+                {t('footer.desc')}
               </p>
             </div>
             
             <div>
-              <h4 className="text-white font-bold mb-4">Airports</h4>
+              <h4 className="text-white font-bold mb-4">{t('footer.airports')}</h4>
               <ul className="space-y-2 text-sm text-white/60">
                 <li><a href="#" className="hover:text-primary">Heathrow Transfer</a></li>
                 <li><a href="#" className="hover:text-primary">Gatwick Transfer</a></li>
@@ -205,7 +235,7 @@ export default function Home() {
             </div>
 
             <div>
-              <h4 className="text-white font-bold mb-4">Tours</h4>
+              <h4 className="text-white font-bold mb-4">{t('footer.tours')}</h4>
               <ul className="space-y-2 text-sm text-white/60">
                 <li><a href="#" className="hover:text-primary">Oxford Tour</a></li>
                 <li><a href="#" className="hover:text-primary">Bath & Stonehenge</a></li>
@@ -215,7 +245,7 @@ export default function Home() {
             </div>
 
             <div>
-              <h4 className="text-white font-bold mb-4">Contact</h4>
+              <h4 className="text-white font-bold mb-4">{t('footer.contact')}</h4>
               <ul className="space-y-2 text-sm text-white/60">
                 <li className="flex items-center gap-2"><MapPin className="w-4 h-4 text-primary" /> London, UK</li>
                 <li className="flex items-center gap-2"><Phone className="w-4 h-4 text-primary" /> 020 7123 4567</li>
@@ -225,7 +255,7 @@ export default function Home() {
           </div>
           
           <div className="pt-8 border-t border-white/10 text-center text-white/30 text-xs">
-            © {new Date().getFullYear()} London Transfer Network. All rights reserved.
+            © {new Date().getFullYear()} London Transfer Network. {t('footer.rights')}
           </div>
         </div>
       </footer>
