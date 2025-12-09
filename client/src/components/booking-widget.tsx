@@ -1,0 +1,417 @@
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { CalendarIcon, Clock, MapPin, Navigation, ArrowRight, CheckCircle2, Car, Users, Briefcase, CreditCard, ChevronLeft } from "lucide-react";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { VEHICLES, VehicleType } from "@/lib/mock-data";
+import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+
+// Validation Schemas
+const locationSchema = z.object({
+  pickup: z.string().min(3, "Pickup location is required"),
+  dropoff: z.string().min(3, "Dropoff location is required"),
+  date: z.date({ required_error: "Date is required" }),
+  time: z.string().min(1, "Time is required"),
+});
+
+const detailsSchema = z.object({
+  name: z.string().min(2, "Name is required"),
+  phone: z.string().min(10, "Valid phone number is required"),
+  email: z.string().email("Invalid email address"),
+  notes: z.string().optional(),
+});
+
+type BookingStep = 1 | 2 | 3 | 4;
+
+export default function BookingWidget() {
+  const [step, setStep] = useState<BookingStep>(1);
+  const [selectedVehicle, setSelectedVehicle] = useState<VehicleType | null>(null);
+  const [bookingData, setBookingData] = useState<any>({});
+
+  // Forms
+  const locationForm = useForm<z.infer<typeof locationSchema>>({
+    resolver: zodResolver(locationSchema),
+    defaultValues: {
+      date: new Date(),
+      time: "12:00",
+    },
+  });
+
+  const detailsForm = useForm<z.infer<typeof detailsSchema>>({
+    resolver: zodResolver(detailsSchema),
+  });
+
+  // Handlers
+  const onLocationSubmit = (data: z.infer<typeof locationSchema>) => {
+    setBookingData((prev: any) => ({ ...prev, ...data }));
+    setStep(2);
+  };
+
+  const onVehicleSelect = (vehicle: VehicleType) => {
+    setSelectedVehicle(vehicle);
+    setBookingData((prev: any) => ({ ...prev, vehicle }));
+    setStep(3);
+  };
+
+  const onDetailsSubmit = (data: z.infer<typeof detailsSchema>) => {
+    setBookingData((prev: any) => ({ ...prev, ...data }));
+    // Simulate API call
+    setTimeout(() => setStep(4), 1500);
+  };
+
+  // Calculate Mock Price (randomized based on vehicle base price)
+  const getPrice = (base: number) => {
+    return (base + Math.floor(Math.random() * 20) + 10).toFixed(2);
+  };
+
+  return (
+    <div className="w-full max-w-md mx-auto relative z-10">
+      <div className="glass-card rounded-2xl overflow-hidden backdrop-blur-xl bg-black/60 border border-white/10 shadow-2xl">
+        
+        {/* Header */}
+        <div className="p-6 border-b border-white/10 bg-black/40">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-xl font-heading font-bold text-white flex items-center gap-2">
+              <span className="text-primary">
+                {step === 4 ? <CheckCircle2 className="w-6 h-6" /> : <Car className="w-6 h-6" />}
+              </span>
+              {step === 1 && "Book Your Ride"}
+              {step === 2 && "Select Vehicle"}
+              {step === 3 && "Passenger Details"}
+              {step === 4 && "Booking Confirmed"}
+            </h2>
+            {step > 1 && step < 4 && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="text-white/60 hover:text-white hover:bg-white/10"
+                onClick={() => setStep((prev) => (prev - 1) as BookingStep)}
+              >
+                <ChevronLeft className="w-4 h-4 mr-1" /> Back
+              </Button>
+            )}
+          </div>
+          
+          {/* Progress Bar */}
+          {step < 4 && (
+            <div className="flex gap-2 mt-4">
+              {[1, 2, 3].map((s) => (
+                <div 
+                  key={s} 
+                  className={cn(
+                    "h-1 flex-1 rounded-full transition-colors duration-300", 
+                    s <= step ? "bg-primary" : "bg-white/10"
+                  )} 
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Content */}
+        <div className="p-6">
+          <AnimatePresence mode="wait">
+            
+            {/* STEP 1: LOCATIONS */}
+            {step === 1 && (
+              <motion.div
+                key="step1"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+              >
+                <Form {...locationForm}>
+                  <form onSubmit={locationForm.handleSubmit(onLocationSubmit)} className="space-y-4">
+                    <FormField
+                      control={locationForm.control}
+                      name="pickup"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/80">Pickup Location</FormLabel>
+                          <div className="relative">
+                            <MapPin className="absolute left-3 top-3 w-4 h-4 text-primary" />
+                            <FormControl>
+                              <Input placeholder="Enter pickup address..." className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={locationForm.control}
+                      name="dropoff"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/80">Dropoff Destination</FormLabel>
+                          <div className="relative">
+                            <Navigation className="absolute left-3 top-3 w-4 h-4 text-primary" />
+                            <FormControl>
+                              <Input placeholder="Enter destination..." className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={locationForm.control}
+                        name="date"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-col">
+                            <FormLabel className="text-white/80">Date</FormLabel>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <FormControl>
+                                  <Button
+                                    variant={"outline"}
+                                    className={cn(
+                                      "w-full pl-3 text-left font-normal bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-primary",
+                                      !field.value && "text-muted-foreground"
+                                    )}
+                                  >
+                                    {field.value ? (
+                                      format(field.value, "PPP")
+                                    ) : (
+                                      <span>Pick a date</span>
+                                    )}
+                                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                  </Button>
+                                </FormControl>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0 bg-zinc-900 border-zinc-800" align="start">
+                                <Calendar
+                                  mode="single"
+                                  selected={field.value}
+                                  onSelect={field.onChange}
+                                  disabled={(date) =>
+                                    date < new Date()
+                                  }
+                                  initialFocus
+                                  className="bg-zinc-950 text-white rounded-md border border-zinc-800"
+                                />
+                              </PopoverContent>
+                            </Popover>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={locationForm.control}
+                        name="time"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-white/80">Time</FormLabel>
+                            <div className="relative">
+                              <Clock className="absolute left-3 top-3 w-4 h-4 text-primary" />
+                              <FormControl>
+                                <Input type="time" className="pl-10 bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                              </FormControl>
+                            </div>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
+                      See Prices & Vehicles <ArrowRight className="ml-2 w-4 h-4" />
+                    </Button>
+                  </form>
+                </Form>
+              </motion.div>
+            )}
+
+            {/* STEP 2: VEHICLE SELECTION */}
+            {step === 2 && (
+              <motion.div
+                key="step2"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-3"
+              >
+                {VEHICLES.map((vehicle) => (
+                  <div
+                    key={vehicle.id}
+                    onClick={() => onVehicleSelect(vehicle)}
+                    className="group cursor-pointer rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 hover:border-primary/50 transition-all duration-300"
+                  >
+                    <div className="flex justify-between items-center mb-2">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+                          {vehicle.id === 'mpv' ? <Users className="w-5 h-5" /> : <Car className="w-5 h-5" />}
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-white">{vehicle.name}</h3>
+                          <div className="flex items-center gap-3 text-xs text-white/50">
+                            <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {vehicle.capacity}</span>
+                            <span className="flex items-center gap-1"><Briefcase className="w-3 h-3" /> {vehicle.luggage}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-xl font-bold text-primary">£{getPrice(vehicle.basePrice)}</span>
+                        <span className="text-xs text-white/40">Fixed Price</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-white/60 line-clamp-1">{vehicle.description}</p>
+                  </div>
+                ))}
+              </motion.div>
+            )}
+
+            {/* STEP 3: DETAILS */}
+            {step === 3 && (
+              <motion.div
+                key="step3"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+              >
+                <div className="mb-6 p-4 rounded-lg bg-primary/10 border border-primary/20 flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary shrink-0">
+                    <Car className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-white">{selectedVehicle?.name}</h4>
+                    <p className="text-sm text-white/60">
+                      {bookingData.pickup} <span className="text-primary mx-1">➜</span> {bookingData.dropoff}
+                    </p>
+                  </div>
+                </div>
+
+                <Form {...detailsForm}>
+                  <form onSubmit={detailsForm.handleSubmit(onDetailsSubmit)} className="space-y-4">
+                    <FormField
+                      control={detailsForm.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/80">Full Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="John Doe" className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={detailsForm.control}
+                        name="phone"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-white/80">Phone Number</FormLabel>
+                            <FormControl>
+                              <Input placeholder="07123 456789" className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={detailsForm.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-white/80">Email</FormLabel>
+                            <FormControl>
+                              <Input placeholder="john@example.com" className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <FormField
+                      control={detailsForm.control}
+                      name="notes"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/80">Driver Notes (Optional)</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Flight number, gate code, etc..." className="bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
+                      Confirm Booking
+                    </Button>
+                  </form>
+                </Form>
+              </motion.div>
+            )}
+
+            {/* STEP 4: SUCCESS */}
+            {step === 4 && (
+              <motion.div
+                key="step4"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="text-center py-8"
+              >
+                <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6 text-green-500">
+                  <CheckCircle2 className="w-10 h-10" />
+                </div>
+                <h3 className="text-2xl font-bold text-white mb-2">Booking Confirmed!</h3>
+                <p className="text-white/60 mb-6 max-w-xs mx-auto">
+                  Your ride has been scheduled. We've sent a confirmation email to <span className="text-white">{bookingData.email}</span>.
+                </p>
+                
+                <div className="bg-white/5 rounded-lg p-4 mb-6 text-left border border-white/10">
+                  <div className="flex justify-between mb-2">
+                    <span className="text-white/40 text-sm">Booking Ref</span>
+                    <span className="text-primary font-mono">#URB-{Math.floor(Math.random() * 10000)}</span>
+                  </div>
+                  <Separator className="bg-white/10 my-2" />
+                  <div className="space-y-2 text-sm">
+                    <div className="flex gap-2">
+                      <MapPin className="w-4 h-4 text-white/40 shrink-0" />
+                      <span className="text-white/80 truncate">{bookingData.pickup}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <Navigation className="w-4 h-4 text-white/40 shrink-0" />
+                      <span className="text-white/80 truncate">{bookingData.dropoff}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <Button 
+                  onClick={() => {
+                    setStep(1);
+                    setBookingData({});
+                    locationForm.reset();
+                    detailsForm.reset();
+                  }}
+                  variant="outline"
+                  className="w-full border-white/10 text-white hover:bg-white/10"
+                >
+                  Book Another Ride
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    </div>
+  );
+}
