@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { CalendarIcon, Clock, MapPin, Navigation, ArrowRight, CheckCircle2, Car, Users, Briefcase, CreditCard, ChevronLeft } from "lucide-react";
+import { CalendarIcon, Clock, MapPin, Navigation, ArrowRight, CheckCircle2, Car, Users, Briefcase, CreditCard, ChevronLeft, Plane, Gift, Share2, Copy } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { VEHICLES, VehicleType } from "@/lib/mock-data";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
 
 // Validation Schemas
 const locationSchema = z.object({
@@ -21,12 +22,14 @@ const locationSchema = z.object({
   dropoff: z.string().min(3, "Dropoff location is required"),
   date: z.date({ required_error: "Date is required" }),
   time: z.string().min(1, "Time is required"),
+  flightNumber: z.string().optional(),
 });
 
 const detailsSchema = z.object({
   name: z.string().min(2, "Name is required"),
   phone: z.string().min(10, "Valid phone number is required"),
   email: z.string().email("Invalid email address"),
+  promoCode: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -36,12 +39,13 @@ export default function BookingWidget() {
   const [step, setStep] = useState<BookingStep>(1);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType | null>(null);
   const [bookingData, setBookingData] = useState<any>({});
+  const { toast } = useToast();
 
   // Forms
   const locationForm = useForm<z.infer<typeof locationSchema>>({
     resolver: zodResolver(locationSchema),
     defaultValues: {
-      pickup: "Reigate, Surrey",
+      pickup: "Heathrow Airport (LHR)",
       date: new Date(),
       time: "12:00",
     },
@@ -68,6 +72,14 @@ export default function BookingWidget() {
     // Simulate API call
     setTimeout(() => setStep(4), 1500);
   };
+  
+  const copyReferral = () => {
+    navigator.clipboard.writeText("HEATHROW10");
+    toast({
+      title: "Code Copied!",
+      description: "Share this code with friends for 10% off.",
+    });
+  };
 
   // Calculate Mock Price (randomized based on vehicle base price)
   const getPrice = (base: number) => {
@@ -83,10 +95,10 @@ export default function BookingWidget() {
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-xl font-heading font-bold text-white flex items-center gap-2">
               <span className="text-primary">
-                {step === 4 ? <CheckCircle2 className="w-6 h-6" /> : <Car className="w-6 h-6" />}
+                {step === 4 ? <CheckCircle2 className="w-6 h-6" /> : <Plane className="w-6 h-6" />}
               </span>
-              {step === 1 && "Book Your Ride"}
-              {step === 2 && "Select Vehicle"}
+              {step === 1 && "Start Your Journey"}
+              {step === 2 && "Choose Vehicle"}
               {step === 3 && "Passenger Details"}
               {step === 4 && "Booking Confirmed"}
             </h2>
@@ -137,7 +149,7 @@ export default function BookingWidget() {
                       name="pickup"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-white/80">Pickup Location</FormLabel>
+                          <FormLabel className="text-white/80">Pickup (Airport or Postcode)</FormLabel>
                           <div className="relative">
                             <MapPin className="absolute left-3 top-3 w-4 h-4 text-primary" />
                             <FormControl>
@@ -227,6 +239,24 @@ export default function BookingWidget() {
                         )}
                       />
                     </div>
+                    
+                    <FormField
+                      control={locationForm.control}
+                      name="flightNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/80">Flight Number (Optional)</FormLabel>
+                          <div className="relative">
+                            <Plane className="absolute left-3 top-3 w-4 h-4 text-primary" />
+                            <FormControl>
+                              <Input placeholder="e.g. BA123" className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-primary/50" {...field} />
+                            </FormControl>
+                          </div>
+                          <p className="text-[10px] text-white/40 mt-1">We track your flight for delays automatically.</p>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
                       See Prices & Vehicles <ArrowRight className="ml-2 w-4 h-4" />
@@ -254,7 +284,7 @@ export default function BookingWidget() {
                     <div className="flex justify-between items-center mb-2">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
-                          {vehicle.id === 'mpv' ? <Users className="w-5 h-5" /> : <Car className="w-5 h-5" />}
+                          {vehicle.id.includes('mpv') ? <Users className="w-5 h-5" /> : <Car className="w-5 h-5" />}
                         </div>
                         <div>
                           <h3 className="font-bold text-white">{vehicle.name}</h3>
@@ -269,7 +299,13 @@ export default function BookingWidget() {
                         <span className="text-xs text-white/40">Fixed Price</span>
                       </div>
                     </div>
-                    <p className="text-xs text-white/60 line-clamp-1">{vehicle.description}</p>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {vehicle.features.slice(0, 2).map((feature, i) => (
+                         <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-white/60 border border-white/5">
+                           {feature}
+                         </span>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </motion.div>
@@ -339,6 +375,23 @@ export default function BookingWidget() {
                         )}
                       />
                     </div>
+                    
+                    <FormField
+                      control={detailsForm.control}
+                      name="promoCode"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/80">Promo Code (Optional)</FormLabel>
+                          <div className="relative">
+                            <Gift className="absolute left-3 top-3 w-4 h-4 text-primary" />
+                            <FormControl>
+                              <Input placeholder="HEATHROW10" className="pl-10 bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     <FormField
                       control={detailsForm.control}
@@ -362,7 +415,7 @@ export default function BookingWidget() {
               </motion.div>
             )}
 
-            {/* STEP 4: SUCCESS */}
+            {/* STEP 4: SUCCESS & MARKETING */}
             {step === 4 && (
               <motion.div
                 key="step4"
@@ -375,24 +428,25 @@ export default function BookingWidget() {
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-2">Booking Confirmed!</h3>
                 <p className="text-white/60 mb-6 max-w-xs mx-auto">
-                  Your ride has been scheduled. We've sent a confirmation email to <span className="text-white">{bookingData.email}</span>.
+                  Confirmation sent to <span className="text-white">{bookingData.email}</span>.
                 </p>
                 
-                <div className="bg-white/5 rounded-lg p-4 mb-6 text-left border border-white/10">
-                  <div className="flex justify-between mb-2">
-                    <span className="text-white/40 text-sm">Booking Ref</span>
-                    <span className="text-primary font-mono">#URB-{Math.floor(Math.random() * 10000)}</span>
+                {/* AUTO MARKETING FEATURE */}
+                <div className="bg-gradient-to-r from-primary/20 to-primary/5 rounded-xl p-4 mb-6 border border-primary/20">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Gift className="w-5 h-5 text-primary" />
+                    <h4 className="font-bold text-white text-sm">Give £10, Get £10</h4>
                   </div>
-                  <Separator className="bg-white/10 my-2" />
-                  <div className="space-y-2 text-sm">
-                    <div className="flex gap-2">
-                      <MapPin className="w-4 h-4 text-white/40 shrink-0" />
-                      <span className="text-white/80 truncate">{bookingData.pickup}</span>
-                    </div>
-                    <div className="flex gap-2">
-                      <Navigation className="w-4 h-4 text-white/40 shrink-0" />
-                      <span className="text-white/80 truncate">{bookingData.dropoff}</span>
-                    </div>
+                  <p className="text-xs text-white/70 mb-3 text-left">
+                    Share your unique referral code with friends. They get a discount, and you earn credit!
+                  </p>
+                  <div className="flex gap-2">
+                     <div className="flex-1 bg-black/40 border border-primary/30 rounded px-3 py-2 text-primary font-mono text-sm tracking-wider">
+                       HEATHROW10
+                     </div>
+                     <Button size="icon" variant="outline" className="border-primary/30 hover:bg-primary/20 text-primary" onClick={copyReferral}>
+                       <Copy className="w-4 h-4" />
+                     </Button>
                   </div>
                 </div>
 
