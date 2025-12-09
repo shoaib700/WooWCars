@@ -30,16 +30,45 @@ const LOCATIONS = [
   { value: "paddington", label: "Paddington Station, London", type: "station" },
   { value: "kings_cross", label: "King's Cross St. Pancras", type: "station" },
   { value: "waterloo", label: "Waterloo Station", type: "station" },
+  { value: "euston", label: "Euston Station, London", type: "station" },
+  { value: "liverpool_st", label: "Liverpool Street Station, London", type: "station" },
   { value: "london_eye", label: "London Eye, Riverside Building", type: "landmark" },
   { value: "shard", label: "The Shard, London Bridge St", type: "landmark" },
   { value: "harrods", label: "Harrods, Brompton Rd", type: "landmark" },
   { value: "ritz", label: "The Ritz Hotel, Piccadilly", type: "landmark" },
   { value: "savoy", label: "The Savoy, Strand", type: "landmark" },
-  { value: "sw1a_1aa", label: "Buckingham Palace (SW1A 1AA)", type: "postcode" },
-  { value: "w1k_7aa", label: "Mayfair (W1K 7AA)", type: "postcode" },
+  { value: "sw1a_1aa", label: "SW1A 1AA - Buckingham Palace, London", type: "postcode" },
+  { value: "sw1a_2aa", label: "SW1A 2AA - 10 Downing Street, London", type: "postcode" },
+  { value: "w1k_7aa", label: "W1K 7AA - Mayfair, London", type: "postcode" },
+  { value: "ec1a_1bb", label: "EC1A 1BB - Barbican, London", type: "postcode" },
+  { value: "e1_6an", label: "E1 6AN - Whitechapel, London", type: "postcode" },
+  { value: "n1_9gu", label: "N1 9GU - Islington, London", type: "postcode" },
+  { value: "nw1_4np", label: "NW1 4NP - Camden Town, London", type: "postcode" },
+  { value: "se1_7pb", label: "SE1 7PB - Southwark, London", type: "postcode" },
+  { value: "w2_2ea", label: "W2 2EA - Bayswater, London", type: "postcode" },
+  { value: "wc2n_5dn", label: "WC2N 5DN - Charing Cross, London", type: "postcode" },
+  { value: "tw6_1ew", label: "TW6 1EW - Heathrow, London", type: "postcode" },
+  { value: "ub7_0hj", label: "UB7 0HJ - West Drayton, London", type: "postcode" },
+  { value: "cr0_1nr", label: "CR0 1NR - Croydon, London", type: "postcode" },
+  { value: "rm1_1aa", label: "RM1 1AA - Romford, Essex", type: "postcode" },
+  { value: "da1_1aa", label: "DA1 1AA - Dartford, Kent", type: "postcode" },
+  { value: "kt1_1aa", label: "KT1 1AA - Kingston upon Thames", type: "postcode" },
+  { value: "sm1_1aa", label: "SM1 1AA - Sutton, London", type: "postcode" },
+  { value: "ha1_1aa", label: "HA1 1AA - Harrow, London", type: "postcode" },
+  { value: "wd17_1aa", label: "WD17 1AA - Watford, Hertfordshire", type: "postcode" },
+  { value: "en1_1aa", label: "EN1 1AA - Enfield, London", type: "postcode" },
+  { value: "ig1_1aa", label: "IG1 1AA - Ilford, London", type: "postcode" },
   { value: "oxford", label: "Oxford City Centre", type: "city" },
   { value: "cambridge", label: "Cambridge City Centre", type: "city" },
-  { value: "brighton", label: "Brighton Pier", type: "city" },
+  { value: "brighton", label: "Brighton City Centre", type: "city" },
+  { value: "reading", label: "Reading City Centre", type: "city" },
+  { value: "slough", label: "Slough Town Centre", type: "city" },
+  { value: "windsor", label: "Windsor Town Centre", type: "city" },
+  { value: "guildford", label: "Guildford Town Centre", type: "city" },
+  { value: "bath", label: "Bath City Centre", type: "city" },
+  { value: "bristol", label: "Bristol City Centre", type: "city" },
+  { value: "birmingham", label: "Birmingham City Centre", type: "city" },
+  { value: "manchester", label: "Manchester City Centre", type: "city" },
 ];
 
 interface AddressAutocompleteProps {
@@ -96,11 +125,23 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
                 value={inputValue}
                 onValueChange={(val) => {
                   setInputValue(val);
-                  onChange(val); // Allow free text typing
+                  onChange(val);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && inputValue.length >= 3) {
+                    e.preventDefault();
+                    onChange(inputValue);
+                    setOpen(false);
+                  }
                 }}
               />
               <CommandList>
-                <CommandEmpty>No results found.</CommandEmpty>
+                <CommandEmpty>
+                  <div className="p-4 text-center">
+                    <p className="text-white/60 text-sm mb-2">Type any UK address or postcode</p>
+                    <p className="text-white/40 text-xs">Or use the map button to pin your location</p>
+                  </div>
+                </CommandEmpty>
                 <CommandGroup heading="Suggestions">
                   {LOCATIONS.map((location) => (
                     <CommandItem
@@ -116,7 +157,8 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
                       <div className="flex items-center gap-2">
                          {location.type === 'airport' && <Plane className="w-3 h-3 text-primary" />}
                          {location.type === 'station' && <Train className="w-3 h-3 text-orange-400" />}
-                         {(location.type === 'landmark' || location.type === 'postcode' || location.type === 'city') && <MapPin className="w-3 h-3 text-white/50" />}
+                         {location.type === 'postcode' && <MapPin className="w-3 h-3 text-blue-400" />}
+                         {(location.type === 'landmark' || location.type === 'city') && <MapPin className="w-3 h-3 text-white/50" />}
                          {location.label}
                       </div>
                       <Check
@@ -128,6 +170,9 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
                     </CommandItem>
                   ))}
                 </CommandGroup>
+                <div className="px-3 py-2 border-t border-white/10">
+                  <p className="text-[10px] text-white/40 text-center">Type any postcode (e.g. SW1A 1AA) and press Enter</p>
+                </div>
               </CommandList>
             </Command>
           </PopoverContent>
