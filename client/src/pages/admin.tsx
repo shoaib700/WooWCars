@@ -6,14 +6,16 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { 
   Car, Users, Clock, MapPin, Phone, Mail, Plane, 
-  CheckCircle2, XCircle, AlertCircle, RefreshCw,
-  ChevronDown, Filter, Search, UserPlus, Truck, PoundSterling
+  CheckCircle2, XCircle, RefreshCw,
+  Search, UserPlus, Truck, PoundSterling, Tag, Plus, Trash2,
+  FileText, Check, X, AlertTriangle, Shield
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -36,10 +38,10 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Label } from "@/components/ui/label";
 
 import { useToast } from "@/hooks/use-toast";
-import type { Booking, Driver } from "@shared/schema";
+import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion } from "@shared/schema";
+import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS } from "@shared/schema";
 
 const addDriverSchema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -49,6 +51,79 @@ const addDriverSchema = z.object({
   vehicleType: z.string().min(1, "Vehicle type required"),
   vehiclePlate: z.string().min(2, "Vehicle plate required"),
   status: z.string().default("available"),
+});
+
+const vehicleSchema = z.object({
+  driverId: z.string().optional().or(z.literal("")),
+  make: z.string().min(1, "Make is required"),
+  model: z.string().min(1, "Model is required"),
+  year: z.coerce.number().optional(),
+  registrationNumber: z.string().min(1, "Registration number is required"),
+  color: z.string().optional(),
+  vehicleTypeId: z.string().optional().or(z.literal("")),
+  status: z.string().default("pending"),
+});
+
+const vehicleTypeSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  displayName: z.string().min(1, "Display name is required"),
+  description: z.string().optional(),
+  maxPassengers: z.coerce.number().min(1),
+  maxLuggage: z.coerce.number().min(0),
+  basePrice: z.string().min(1, "Base price is required"),
+  pricePerMile: z.string().min(1, "Price per mile is required"),
+  perPassengerSurcharge: z.string().optional(),
+  perLuggageSurcharge: z.string().optional(),
+  isActive: z.boolean().default(true),
+  sortOrder: z.coerce.number().default(0),
+});
+
+const mileageRateSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  ratePerMile: z.string().min(1, "Rate per mile is required"),
+  minimumFare: z.string().min(1, "Minimum fare is required"),
+  isActive: z.boolean().default(true),
+});
+
+const postcodeZoneSchema = z.object({
+  zoneName: z.string().min(1, "Zone name is required"),
+  postcodePrefix: z.string().min(1, "Postcode prefix is required"),
+  description: z.string().optional(),
+});
+
+const postcodePriceSchema = z.object({
+  fromZoneId: z.string().min(1, "From zone is required"),
+  toZoneId: z.string().min(1, "To zone is required"),
+  basePrice: z.string().min(1, "Base price is required"),
+  isActive: z.boolean().default(true),
+});
+
+const promotionSchema = z.object({
+  code: z.string().min(3, "Code must be at least 3 characters"),
+  description: z.string().optional(),
+  discountType: z.enum(["percentage", "fixed"]),
+  discountValue: z.string().min(1, "Discount value is required"),
+  minBookingAmount: z.string().optional(),
+  maxUses: z.coerce.number().optional(),
+  isActive: z.boolean().default(true),
+});
+
+const driverDocumentSchema = z.object({
+  driverId: z.string().min(1, "Driver is required"),
+  documentType: z.string().min(1, "Document type is required"),
+  fileName: z.string().optional(),
+  fileUrl: z.string().optional(),
+  expiryDate: z.string().optional(),
+  status: z.string().default("pending"),
+});
+
+const vehicleDocumentSchema = z.object({
+  vehicleId: z.string().min(1, "Vehicle is required"),
+  documentType: z.string().min(1, "Document type is required"),
+  fileName: z.string().optional(),
+  fileUrl: z.string().optional(),
+  expiryDate: z.string().optional(),
+  status: z.string().default("pending"),
 });
 
 const statusColors: Record<string, string> = {
@@ -66,6 +141,32 @@ const driverStatusColors: Record<string, string> = {
   offline: "bg-gray-500/20 text-gray-400 border-gray-500/30",
 };
 
+const formatDocumentType = (type: string) => {
+  return type.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+};
+
+const getExpiryStatus = (expiryDate: Date | string | null | undefined) => {
+  if (!expiryDate) return null;
+  const expiry = expiryDate instanceof Date ? expiryDate : new Date(expiryDate);
+  const now = new Date();
+  const daysUntilExpiry = Math.floor((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  
+  if (daysUntilExpiry < 0) return { status: 'expired', days: Math.abs(daysUntilExpiry), color: 'bg-red-500/20 text-red-400' };
+  if (daysUntilExpiry <= 30) return { status: 'expiring_soon', days: daysUntilExpiry, color: 'bg-amber-500/20 text-amber-400' };
+  return { status: 'valid', days: daysUntilExpiry, color: 'bg-green-500/20 text-green-400' };
+};
+
+const getStatusBadge = (status: string) => {
+  switch (status) {
+    case 'verified': return 'bg-green-500/20 text-green-400';
+    case 'pending': return 'bg-amber-500/20 text-amber-400';
+    case 'uploaded': return 'bg-blue-500/20 text-blue-400';
+    case 'rejected': return 'bg-red-500/20 text-red-400';
+    case 'expired': return 'bg-gray-500/20 text-gray-400';
+    default: return 'bg-gray-500/20 text-gray-400';
+  }
+};
+
 export default function AdminDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -73,6 +174,14 @@ export default function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showAddDriver, setShowAddDriver] = useState(false);
+  const [showAddVehicle, setShowAddVehicle] = useState(false);
+  const [showAddVehicleType, setShowAddVehicleType] = useState(false);
+  const [showAddMileage, setShowAddMileage] = useState(false);
+  const [showAddZone, setShowAddZone] = useState(false);
+  const [showAddPrice, setShowAddPrice] = useState(false);
+  const [showAddPromo, setShowAddPromo] = useState(false);
+  const [showAddDriverDoc, setShowAddDriverDoc] = useState(false);
+  const [showAddVehicleDoc, setShowAddVehicleDoc] = useState(false);
 
   const driverForm = useForm<z.infer<typeof addDriverSchema>>({
     resolver: zodResolver(addDriverSchema),
@@ -87,6 +196,102 @@ export default function AdminDashboard() {
     },
   });
 
+  const vehicleForm = useForm<z.infer<typeof vehicleSchema>>({
+    resolver: zodResolver(vehicleSchema),
+    defaultValues: {
+      driverId: "",
+      make: "",
+      model: "",
+      registrationNumber: "",
+      color: "",
+      vehicleTypeId: "",
+      status: "pending",
+    },
+  });
+
+  const vehicleTypeForm = useForm<z.infer<typeof vehicleTypeSchema>>({
+    resolver: zodResolver(vehicleTypeSchema),
+    defaultValues: {
+      name: "",
+      displayName: "",
+      description: "",
+      maxPassengers: 4,
+      maxLuggage: 2,
+      basePrice: "25.00",
+      pricePerMile: "2.50",
+      perPassengerSurcharge: "0.00",
+      perLuggageSurcharge: "0.00",
+      isActive: true,
+      sortOrder: 0,
+    },
+  });
+
+  const mileageForm = useForm<z.infer<typeof mileageRateSchema>>({
+    resolver: zodResolver(mileageRateSchema),
+    defaultValues: {
+      name: "",
+      ratePerMile: "2.00",
+      minimumFare: "15.00",
+      isActive: true,
+    },
+  });
+
+  const zoneForm = useForm<z.infer<typeof postcodeZoneSchema>>({
+    resolver: zodResolver(postcodeZoneSchema),
+    defaultValues: {
+      zoneName: "",
+      postcodePrefix: "",
+      description: "",
+    },
+  });
+
+  const priceForm = useForm<z.infer<typeof postcodePriceSchema>>({
+    resolver: zodResolver(postcodePriceSchema),
+    defaultValues: {
+      fromZoneId: "",
+      toZoneId: "",
+      basePrice: "50.00",
+      isActive: true,
+    },
+  });
+
+  const promoForm = useForm<z.infer<typeof promotionSchema>>({
+    resolver: zodResolver(promotionSchema),
+    defaultValues: {
+      code: "",
+      description: "",
+      discountType: "percentage",
+      discountValue: "10",
+      minBookingAmount: "0",
+      isActive: true,
+    },
+  });
+
+  const driverDocForm = useForm<z.infer<typeof driverDocumentSchema>>({
+    resolver: zodResolver(driverDocumentSchema),
+    defaultValues: {
+      driverId: "",
+      documentType: "",
+      fileName: "",
+      fileUrl: "",
+      expiryDate: "",
+      status: "pending",
+    },
+  });
+
+  const vehicleDocForm = useForm<z.infer<typeof vehicleDocumentSchema>>({
+    resolver: zodResolver(vehicleDocumentSchema),
+    defaultValues: {
+      vehicleId: "",
+      documentType: "",
+      fileName: "",
+      fileUrl: "",
+      expiryDate: "",
+      status: "pending",
+    },
+  });
+
+  // Data queries
   const { data: bookings = [], isLoading: bookingsLoading, refetch: refetchBookings } = useQuery<Booking[]>({
     queryKey: ["/api/bookings"],
     queryFn: async () => {
@@ -106,6 +311,79 @@ export default function AdminDashboard() {
     },
   });
 
+  const { data: vehicles = [], refetch: refetchVehicles } = useQuery<Vehicle[]>({
+    queryKey: ["/api/vehicles"],
+    queryFn: async () => {
+      const res = await fetch("/api/vehicles");
+      if (!res.ok) throw new Error("Failed to fetch vehicles");
+      return res.json();
+    },
+  });
+
+  const { data: vehicleTypes = [], refetch: refetchVehicleTypes } = useQuery<VehicleType[]>({
+    queryKey: ["/api/vehicle-types"],
+    queryFn: async () => {
+      const res = await fetch("/api/vehicle-types");
+      if (!res.ok) throw new Error("Failed to fetch vehicle types");
+      return res.json();
+    },
+  });
+
+  const { data: mileageRates = [], refetch: refetchMileage } = useQuery<MileageRate[]>({
+    queryKey: ["/api/mileage-rates"],
+    queryFn: async () => {
+      const res = await fetch("/api/mileage-rates");
+      if (!res.ok) throw new Error("Failed to fetch mileage rates");
+      return res.json();
+    },
+  });
+
+  const { data: postcodeZones = [], refetch: refetchZones } = useQuery<PostcodeZone[]>({
+    queryKey: ["/api/postcode-zones"],
+    queryFn: async () => {
+      const res = await fetch("/api/postcode-zones");
+      if (!res.ok) throw new Error("Failed to fetch postcode zones");
+      return res.json();
+    },
+  });
+
+  const { data: postcodePrices = [], refetch: refetchPrices } = useQuery<PostcodePrice[]>({
+    queryKey: ["/api/postcode-prices"],
+    queryFn: async () => {
+      const res = await fetch("/api/postcode-prices");
+      if (!res.ok) throw new Error("Failed to fetch postcode prices");
+      return res.json();
+    },
+  });
+
+  const { data: promotions = [], refetch: refetchPromos } = useQuery<Promotion[]>({
+    queryKey: ["/api/promotions"],
+    queryFn: async () => {
+      const res = await fetch("/api/promotions");
+      if (!res.ok) throw new Error("Failed to fetch promotions");
+      return res.json();
+    },
+  });
+
+  const { data: driverDocuments = [], refetch: refetchDriverDocs } = useQuery<DriverDocument[]>({
+    queryKey: ["/api/driver-documents"],
+    queryFn: async () => {
+      const res = await fetch("/api/driver-documents");
+      if (!res.ok) throw new Error("Failed to fetch driver documents");
+      return res.json();
+    },
+  });
+
+  const { data: vehicleDocuments = [], refetch: refetchVehicleDocs } = useQuery<VehicleDocument[]>({
+    queryKey: ["/api/vehicle-documents"],
+    queryFn: async () => {
+      const res = await fetch("/api/vehicle-documents");
+      if (!res.ok) throw new Error("Failed to fetch vehicle documents");
+      return res.json();
+    },
+  });
+
+  // Mutations
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
       const res = await fetch(`/api/bookings/${id}/status`, {
@@ -156,9 +434,6 @@ export default function AdminDashboard() {
       setShowAddDriver(false);
       driverForm.reset();
     },
-    onError: (error: any) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    },
   });
 
   const updateDriverStatusMutation = useMutation({
@@ -176,6 +451,306 @@ export default function AdminDashboard() {
       toast({ title: "Status Updated", description: "Driver status has been updated" });
     },
   });
+
+  const deleteDriverMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/drivers/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete driver");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/drivers"] });
+      toast({ title: "Driver Deleted" });
+    },
+  });
+
+  const createVehicleMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof vehicleSchema>) => {
+      const payload = {
+        ...data,
+        driverId: data.driverId || null,
+        vehicleTypeId: data.vehicleTypeId || null,
+        year: data.year || null,
+      };
+      const res = await fetch("/api/vehicles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to create vehicle");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      toast({ title: "Vehicle Added", description: "New vehicle has been registered" });
+      setShowAddVehicle(false);
+      vehicleForm.reset();
+    },
+  });
+
+  const deleteVehicleMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/vehicles/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete vehicle");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      toast({ title: "Vehicle Deleted" });
+    },
+  });
+
+  const createVehicleTypeMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof vehicleTypeSchema>) => {
+      const res = await fetch("/api/vehicle-types", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create vehicle type");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicle-types"] });
+      toast({ title: "Vehicle Type Added" });
+      setShowAddVehicleType(false);
+      vehicleTypeForm.reset();
+    },
+  });
+
+  const deleteVehicleTypeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/vehicle-types/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete vehicle type");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicle-types"] });
+      toast({ title: "Vehicle Type Deleted" });
+    },
+  });
+
+  const createMileageMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof mileageRateSchema>) => {
+      const res = await fetch("/api/mileage-rates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create mileage rate");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/mileage-rates"] });
+      toast({ title: "Mileage Rate Added" });
+      setShowAddMileage(false);
+      mileageForm.reset();
+    },
+  });
+
+  const deleteMileageMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/mileage-rates/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete mileage rate");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/mileage-rates"] });
+      toast({ title: "Mileage Rate Deleted" });
+    },
+  });
+
+  const createZoneMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof postcodeZoneSchema>) => {
+      const res = await fetch("/api/postcode-zones", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create postcode zone");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/postcode-zones"] });
+      toast({ title: "Postcode Zone Added" });
+      setShowAddZone(false);
+      zoneForm.reset();
+    },
+  });
+
+  const deleteZoneMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/postcode-zones/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete postcode zone");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/postcode-zones"] });
+      toast({ title: "Postcode Zone Deleted" });
+    },
+  });
+
+  const createPriceMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof postcodePriceSchema>) => {
+      const res = await fetch("/api/postcode-prices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create postcode price");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/postcode-prices"] });
+      toast({ title: "Postcode Price Added" });
+      setShowAddPrice(false);
+      priceForm.reset();
+    },
+  });
+
+  const deletePriceMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/postcode-prices/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete postcode price");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/postcode-prices"] });
+      toast({ title: "Postcode Price Deleted" });
+    },
+  });
+
+  const createPromoMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof promotionSchema>) => {
+      const res = await fetch("/api/promotions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create promotion");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/promotions"] });
+      toast({ title: "Promotion Created" });
+      setShowAddPromo(false);
+      promoForm.reset();
+    },
+  });
+
+  const deletePromoMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/promotions/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete promotion");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/promotions"] });
+      toast({ title: "Promotion Deleted" });
+    },
+  });
+
+  const createDriverDocMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof driverDocumentSchema>) => {
+      const payload = {
+        ...data,
+        expiryDate: data.expiryDate ? new Date(data.expiryDate).toISOString() : null,
+      };
+      const res = await fetch("/api/driver-documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to create driver document");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/driver-documents"] });
+      toast({ title: "Document Record Created" });
+      setShowAddDriverDoc(false);
+      driverDocForm.reset();
+    },
+  });
+
+  const createVehicleDocMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof vehicleDocumentSchema>) => {
+      const payload = {
+        ...data,
+        expiryDate: data.expiryDate ? new Date(data.expiryDate).toISOString() : null,
+      };
+      const res = await fetch("/api/vehicle-documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to create vehicle document");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicle-documents"] });
+      toast({ title: "Document Record Created" });
+      setShowAddVehicleDoc(false);
+      vehicleDocForm.reset();
+    },
+  });
+
+  const verifyDriverDocMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await fetch(`/api/driver-documents/${id}/verify`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error("Failed to update document status");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/driver-documents"] });
+      toast({ title: "Document Status Updated" });
+    },
+  });
+
+  const verifyVehicleDocMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await fetch(`/api/vehicle-documents/${id}/verify`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error("Failed to update document status");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicle-documents"] });
+      toast({ title: "Document Status Updated" });
+    },
+  });
+
+  const deleteDriverDocMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/driver-documents/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete document");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/driver-documents"] });
+      toast({ title: "Document Deleted" });
+    },
+  });
+
+  const deleteVehicleDocMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/vehicle-documents/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete document");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicle-documents"] });
+      toast({ title: "Document Deleted" });
+    },
+  });
+
+  // Helper functions
+  const getDriverName = (id: string) => drivers.find(d => d.id === id)?.name || "Unknown";
+  const getVehicleInfo = (id: string) => {
+    const vehicle = vehicles.find(v => v.id === id);
+    return vehicle ? `${vehicle.make} ${vehicle.model} (${vehicle.registrationNumber})` : "Unknown";
+  };
+  const getZoneName = (id: string) => {
+    const zone = postcodeZones.find(z => z.id === id);
+    return zone?.zoneName || "Unknown";
+  };
 
   const filteredBookings = bookings.filter((booking) => {
     const matchesSearch = 
@@ -196,6 +771,24 @@ export default function AdminDashboard() {
 
   const availableDrivers = drivers.filter(d => d.status === "available");
 
+  const alertCount = [...driverDocuments, ...vehicleDocuments].filter(doc => {
+    const expiry = getExpiryStatus(doc.expiryDate);
+    return expiry && (expiry.status === 'expired' || expiry.status === 'expiring_soon');
+  }).length;
+
+  const refreshAll = () => {
+    refetchBookings();
+    refetchDrivers();
+    refetchVehicles();
+    refetchVehicleTypes();
+    refetchMileage();
+    refetchZones();
+    refetchPrices();
+    refetchPromos();
+    refetchDriverDocs();
+    refetchVehicleDocs();
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 text-white">
       <div className="border-b border-white/10 bg-black/40 backdrop-blur-xl sticky top-0 z-50">
@@ -206,32 +799,32 @@ export default function AdminDashboard() {
                 <Truck className="w-6 h-6 text-primary" />
               </div>
               <div>
-                <h1 className="text-xl font-bold">Dispatch Dashboard</h1>
+                <h1 className="text-xl font-bold">Admin Dashboard</h1>
                 <p className="text-sm text-white/60">London Transfer Network</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {alertCount > 0 && (
+                <Badge className="bg-red-500/20 text-red-400" data-testid="badge-alerts">
+                  <AlertTriangle className="w-3 h-3 mr-1" />
+                  {alertCount} Doc Alerts
+                </Badge>
+              )}
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => { refetchBookings(); refetchDrivers(); }}
+                onClick={refreshAll}
                 className="border-white/10 hover:bg-white/10"
+                data-testid="button-refresh"
               >
                 <RefreshCw className="w-4 h-4 mr-2" /> Refresh
               </Button>
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => window.location.href = "/admin/pricing"}
-                className="border-white/10 hover:bg-white/10"
-              >
-                <PoundSterling className="w-4 h-4 mr-2" /> Pricing
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm"
                 onClick={() => window.location.href = "/"}
                 className="border-white/10 hover:bg-white/10"
+                data-testid="button-back-to-site"
               >
                 Back to Site
               </Button>
@@ -241,50 +834,61 @@ export default function AdminDashboard() {
       </div>
 
       <div className="container mx-auto px-4 py-6">
+        {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-          <Card className="bg-white/5 border-white/10">
+          <Card className="bg-white/5 border-white/10" data-testid="stat-total-bookings">
             <CardContent className="p-4">
-              <div className="text-2xl font-bold text-white">{stats.total}</div>
+              <div className="text-2xl font-bold text-white" data-testid="text-total-count">{stats.total}</div>
               <div className="text-sm text-white/60">Total Bookings</div>
             </CardContent>
           </Card>
-          <Card className="bg-yellow-500/10 border-yellow-500/20">
+          <Card className="bg-yellow-500/10 border-yellow-500/20" data-testid="stat-pending">
             <CardContent className="p-4">
-              <div className="text-2xl font-bold text-yellow-400">{stats.pending}</div>
+              <div className="text-2xl font-bold text-yellow-400" data-testid="text-pending-count">{stats.pending}</div>
               <div className="text-sm text-yellow-400/60">Pending</div>
             </CardContent>
           </Card>
-          <Card className="bg-blue-500/10 border-blue-500/20">
+          <Card className="bg-blue-500/10 border-blue-500/20" data-testid="stat-confirmed">
             <CardContent className="p-4">
-              <div className="text-2xl font-bold text-blue-400">{stats.confirmed}</div>
+              <div className="text-2xl font-bold text-blue-400" data-testid="text-confirmed-count">{stats.confirmed}</div>
               <div className="text-sm text-blue-400/60">Confirmed</div>
             </CardContent>
           </Card>
-          <Card className="bg-orange-500/10 border-orange-500/20">
+          <Card className="bg-orange-500/10 border-orange-500/20" data-testid="stat-in-progress">
             <CardContent className="p-4">
-              <div className="text-2xl font-bold text-orange-400">{stats.inProgress}</div>
+              <div className="text-2xl font-bold text-orange-400" data-testid="text-in-progress-count">{stats.inProgress}</div>
               <div className="text-sm text-orange-400/60">In Progress</div>
             </CardContent>
           </Card>
-          <Card className="bg-green-500/10 border-green-500/20">
+          <Card className="bg-green-500/10 border-green-500/20" data-testid="stat-completed">
             <CardContent className="p-4">
-              <div className="text-2xl font-bold text-green-400">{stats.completed}</div>
+              <div className="text-2xl font-bold text-green-400" data-testid="text-completed-count">{stats.completed}</div>
               <div className="text-sm text-green-400/60">Completed</div>
             </CardContent>
           </Card>
         </div>
 
-        <Tabs defaultValue="bookings" className="space-y-4">
-          <TabsList className="bg-white/5 border border-white/10">
-            <TabsTrigger value="bookings" className="data-[state=active]:bg-primary data-[state=active]:text-black">
-              Bookings
+        <Tabs defaultValue="dispatch" className="space-y-4">
+          <TabsList className="bg-white/5 border border-white/10 flex-wrap h-auto p-1">
+            <TabsTrigger value="dispatch" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-dispatch">
+              <Truck className="w-4 h-4 mr-2" /> Dispatch
             </TabsTrigger>
-            <TabsTrigger value="drivers" className="data-[state=active]:bg-primary data-[state=active]:text-black">
-              Drivers ({drivers.length})
+            <TabsTrigger value="drivers" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-drivers">
+              <Users className="w-4 h-4 mr-2" /> Drivers
+            </TabsTrigger>
+            <TabsTrigger value="vehicles" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-vehicles">
+              <Car className="w-4 h-4 mr-2" /> Vehicles
+            </TabsTrigger>
+            <TabsTrigger value="pricing" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-pricing">
+              <PoundSterling className="w-4 h-4 mr-2" /> Pricing
+            </TabsTrigger>
+            <TabsTrigger value="documents" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-documents">
+              <FileText className="w-4 h-4 mr-2" /> Documents
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="bookings" className="space-y-4">
+          {/* DISPATCH TAB */}
+          <TabsContent value="dispatch" className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-4">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-3 w-4 h-4 text-white/40" />
@@ -298,7 +902,6 @@ export default function AdminDashboard() {
               </div>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-full sm:w-48 bg-white/5 border-white/10 text-white" data-testid="select-status-filter">
-                  <Filter className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent className="bg-zinc-900 border-zinc-800">
@@ -464,8 +1067,10 @@ export default function AdminDashboard() {
             )}
           </TabsContent>
 
+          {/* DRIVERS TAB */}
           <TabsContent value="drivers" className="space-y-4">
-            <div className="flex justify-end">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-semibold">Registered Drivers</h2>
               <Dialog open={showAddDriver} onOpenChange={setShowAddDriver}>
                 <DialogTrigger asChild>
                   <Button className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-driver">
@@ -485,7 +1090,7 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Full Name</FormLabel>
                             <FormControl>
-                              <Input placeholder="John Smith" className="bg-white/5 border-white/10" {...field} />
+                              <Input placeholder="John Smith" className="bg-white/5 border-white/10" data-testid="input-driver-name" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -499,7 +1104,7 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Phone</FormLabel>
                               <FormControl>
-                                <Input placeholder="07123 456789" className="bg-white/5 border-white/10" {...field} />
+                                <Input placeholder="07123 456789" className="bg-white/5 border-white/10" data-testid="input-driver-phone" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -512,7 +1117,7 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Email</FormLabel>
                               <FormControl>
-                                <Input placeholder="john@email.com" className="bg-white/5 border-white/10" {...field} />
+                                <Input placeholder="john@email.com" className="bg-white/5 border-white/10" data-testid="input-driver-email" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -524,9 +1129,9 @@ export default function AdminDashboard() {
                         name="licenseNumber"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>License Number</FormLabel>
+                            <FormLabel>TFL License Number</FormLabel>
                             <FormControl>
-                              <Input placeholder="SMITH123456AB9CD" className="bg-white/5 border-white/10" {...field} />
+                              <Input placeholder="PHV-123456" className="bg-white/5 border-white/10" data-testid="input-driver-license" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -541,7 +1146,7 @@ export default function AdminDashboard() {
                               <FormLabel>Vehicle Type</FormLabel>
                               <Select onValueChange={field.onChange} defaultValue={field.value}>
                                 <FormControl>
-                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-driver-vehicletype">
                                     <SelectValue placeholder="Select type" />
                                   </SelectTrigger>
                                 </FormControl>
@@ -564,7 +1169,7 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Vehicle Plate</FormLabel>
                               <FormControl>
-                                <Input placeholder="AB12 CDE" className="bg-white/5 border-white/10" {...field} />
+                                <Input placeholder="AB12 CDE" className="bg-white/5 border-white/10" data-testid="input-driver-plate" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -589,9 +1194,8 @@ export default function AdminDashboard() {
               <div className="text-center py-12 text-white/60">Loading drivers...</div>
             ) : drivers.length === 0 ? (
               <div className="text-center py-12 text-white/60">
-                <Truck className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
                 <p>No drivers registered yet</p>
-                <p className="text-sm mt-2">Click "Add Driver" to register your first driver</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -601,7 +1205,7 @@ export default function AdminDashboard() {
                       <div className="flex items-start justify-between mb-3">
                         <div>
                           <h3 className="font-bold text-white">{driver.name}</h3>
-                          <p className="text-sm text-white/60">{driver.vehicleType}</p>
+                          <p className="text-sm text-white/60">{driver.licenseNumber}</p>
                         </div>
                         <Badge className={driverStatusColors[driver.status || "available"]}>
                           {driver.status}
@@ -618,21 +1222,11 @@ export default function AdminDashboard() {
                           </div>
                         )}
                         <div className="flex items-center gap-2 text-white/60">
-                          <Car className="w-4 h-4" /> {driver.vehiclePlate}
+                          <Car className="w-4 h-4" /> {driver.vehicleType} • {driver.vehiclePlate}
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/10">
-                        <div className="text-sm">
-                          <span className="text-primary font-bold">{driver.rating || "5.00"}</span>
-                          <span className="text-white/40"> rating</span>
-                        </div>
-                        <div className="text-sm text-white/60">
-                          {driver.totalTrips || 0} trips
-                        </div>
-                      </div>
-
-                      <div className="flex gap-2 mt-3">
+                      <div className="flex gap-2 mt-4">
                         <Select 
                           value={driver.status || "available"} 
                           onValueChange={(status) => updateDriverStatusMutation.mutate({ id: driver.id, status })}
@@ -646,12 +1240,1104 @@ export default function AdminDashboard() {
                             <SelectItem value="offline">Offline</SelectItem>
                           </SelectContent>
                         </Select>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                          onClick={() => deleteDriverMutation.mutate(driver.id)}
+                          data-testid={`button-delete-driver-${driver.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
                 ))}
               </div>
             )}
+          </TabsContent>
+
+          {/* VEHICLES TAB */}
+          <TabsContent value="vehicles" className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-semibold">Registered Vehicles</h2>
+              <Dialog open={showAddVehicle} onOpenChange={setShowAddVehicle}>
+                <DialogTrigger asChild>
+                  <Button className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-vehicle">
+                    <Plus className="w-4 h-4 mr-2" /> Add Vehicle
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle>Add Vehicle</DialogTitle>
+                  </DialogHeader>
+                  <Form {...vehicleForm}>
+                    <form onSubmit={vehicleForm.handleSubmit((data) => createVehicleMutation.mutate(data))} className="space-y-4 mt-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={vehicleForm.control}
+                          name="make"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Make</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Toyota" className="bg-white/5 border-white/10" data-testid="input-vehicle-make" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={vehicleForm.control}
+                          name="model"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Model</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Prius" className="bg-white/5 border-white/10" data-testid="input-vehicle-model" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={vehicleForm.control}
+                          name="registrationNumber"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Registration</FormLabel>
+                              <FormControl>
+                                <Input placeholder="AB12 CDE" className="bg-white/5 border-white/10" data-testid="input-vehicle-reg" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={vehicleForm.control}
+                          name="color"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Color</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Black" className="bg-white/5 border-white/10" data-testid="input-vehicle-color" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      <FormField
+                        control={vehicleForm.control}
+                        name="driverId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Assign to Driver (optional)</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-vehicle-driver">
+                                  <SelectValue placeholder="Select driver" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="bg-zinc-900 border-zinc-800">
+                                <SelectItem value="">No driver</SelectItem>
+                                {drivers.map((driver) => (
+                                  <SelectItem key={driver.id} value={driver.id}>{driver.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button 
+                        type="submit" 
+                        className="w-full bg-primary text-black hover:bg-primary/90"
+                        disabled={createVehicleMutation.isPending}
+                        data-testid="button-submit-vehicle"
+                      >
+                        {createVehicleMutation.isPending ? "Adding..." : "Add Vehicle"}
+                      </Button>
+                    </form>
+                  </Form>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            {vehicles.length === 0 ? (
+              <div className="text-center py-12 text-white/60">
+                <Car className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p>No vehicles registered yet</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {vehicles.map((vehicle) => (
+                  <Card key={vehicle.id} className="bg-white/5 border-white/10" data-testid={`card-vehicle-${vehicle.id}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h3 className="font-bold text-white">{vehicle.make} {vehicle.model}</h3>
+                          <p className="text-sm text-primary font-mono">{vehicle.registrationNumber}</p>
+                        </div>
+                        <Badge className={vehicle.status === 'active' ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}>
+                          {vehicle.status}
+                        </Badge>
+                      </div>
+                      
+                      <div className="space-y-2 text-sm">
+                        {vehicle.color && (
+                          <div className="text-white/60">Color: {vehicle.color}</div>
+                        )}
+                        {vehicle.year && (
+                          <div className="text-white/60">Year: {vehicle.year}</div>
+                        )}
+                        <div className="text-white/60">
+                          Driver: {vehicle.driverId ? getDriverName(vehicle.driverId) : 'Unassigned'}
+                        </div>
+                      </div>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-4 border-red-500/30 text-red-400 hover:bg-red-500/20"
+                        onClick={() => deleteVehicleMutation.mutate(vehicle.id)}
+                        data-testid={`button-delete-vehicle-${vehicle.id}`}
+                      >
+                        <Trash2 className="w-4 h-4 mr-1" /> Delete
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* PRICING TAB */}
+          <TabsContent value="pricing" className="space-y-6">
+            {/* Vehicle Types */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Car className="w-5 h-5" /> Vehicle Types & Pricing
+                </CardTitle>
+                <Dialog open={showAddVehicleType} onOpenChange={setShowAddVehicleType}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-vehicle-type">
+                      <Plus className="w-4 h-4 mr-2" /> Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle>Add Vehicle Type</DialogTitle>
+                    </DialogHeader>
+                    <Form {...vehicleTypeForm}>
+                      <form onSubmit={vehicleTypeForm.handleSubmit((data) => createVehicleTypeMutation.mutate(data))} className="space-y-4 mt-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={vehicleTypeForm.control}
+                            name="name"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>System Name</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="saloon" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={vehicleTypeForm.control}
+                            name="displayName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Display Name</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="Standard Saloon" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={vehicleTypeForm.control}
+                            name="basePrice"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Base Price (£)</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="25.00" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={vehicleTypeForm.control}
+                            name="pricePerMile"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Per Mile (£)</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="2.50" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={vehicleTypeForm.control}
+                            name="maxPassengers"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Max Passengers</FormLabel>
+                                <FormControl>
+                                  <Input type="number" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={vehicleTypeForm.control}
+                            name="maxLuggage"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Max Luggage</FormLabel>
+                                <FormControl>
+                                  <Input type="number" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <Button 
+                          type="submit" 
+                          className="w-full bg-primary text-black hover:bg-primary/90"
+                          disabled={createVehicleTypeMutation.isPending}
+                        >
+                          {createVehicleTypeMutation.isPending ? "Adding..." : "Add Vehicle Type"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {vehicleTypes.map((vt) => (
+                    <div key={vt.id} className="p-4 rounded-lg bg-white/5 border border-white/10" data-testid={`card-vehicle-type-${vt.id}`}>
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <h4 className="font-bold text-white">{vt.displayName}</h4>
+                          <p className="text-sm text-white/60">{vt.name}</p>
+                        </div>
+                        <Badge className={vt.isActive ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
+                          {vt.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                      <div className="text-sm text-white/60 space-y-1">
+                        <div>Base: £{vt.basePrice} | Per Mile: £{vt.pricePerMile}</div>
+                        <div>{vt.maxPassengers} passengers, {vt.maxLuggage} luggage</div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-3 border-red-500/30 text-red-400 hover:bg-red-500/20"
+                        onClick={() => deleteVehicleTypeMutation.mutate(vt.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Mileage Rates */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <MapPin className="w-5 h-5" /> Mileage Rates
+                </CardTitle>
+                <Dialog open={showAddMileage} onOpenChange={setShowAddMileage}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-mileage">
+                      <Plus className="w-4 h-4 mr-2" /> Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <DialogHeader>
+                      <DialogTitle>Add Mileage Rate</DialogTitle>
+                    </DialogHeader>
+                    <Form {...mileageForm}>
+                      <form onSubmit={mileageForm.handleSubmit((data) => createMileageMutation.mutate(data))} className="space-y-4 mt-4">
+                        <FormField
+                          control={mileageForm.control}
+                          name="name"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Rate Name</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Standard Rate" className="bg-white/5 border-white/10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={mileageForm.control}
+                            name="ratePerMile"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Rate Per Mile (£)</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="2.00" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={mileageForm.control}
+                            name="minimumFare"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Minimum Fare (£)</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="15.00" className="bg-white/5 border-white/10" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <Button 
+                          type="submit" 
+                          className="w-full bg-primary text-black hover:bg-primary/90"
+                          disabled={createMileageMutation.isPending}
+                        >
+                          {createMileageMutation.isPending ? "Adding..." : "Add Rate"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {mileageRates.map((rate) => (
+                    <div key={rate.id} className="p-4 rounded-lg bg-white/5 border border-white/10">
+                      <div className="flex justify-between items-start mb-2">
+                        <h4 className="font-bold text-white">{rate.name}</h4>
+                        <Badge className={rate.isActive ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
+                          {rate.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                      <div className="text-sm text-white/60">
+                        £{rate.ratePerMile}/mile • Min £{rate.minimumFare}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-3 border-red-500/30 text-red-400 hover:bg-red-500/20"
+                        onClick={() => deleteMileageMutation.mutate(rate.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Postcode Zones */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <MapPin className="w-5 h-5" /> Postcode Zones
+                </CardTitle>
+                <Dialog open={showAddZone} onOpenChange={setShowAddZone}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-zone">
+                      <Plus className="w-4 h-4 mr-2" /> Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <DialogHeader>
+                      <DialogTitle>Add Postcode Zone</DialogTitle>
+                    </DialogHeader>
+                    <Form {...zoneForm}>
+                      <form onSubmit={zoneForm.handleSubmit((data) => createZoneMutation.mutate(data))} className="space-y-4 mt-4">
+                        <FormField
+                          control={zoneForm.control}
+                          name="zoneName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Zone Name</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Central London" className="bg-white/5 border-white/10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={zoneForm.control}
+                          name="postcodePrefix"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Postcode Prefix</FormLabel>
+                              <FormControl>
+                                <Input placeholder="W1, SW1" className="bg-white/5 border-white/10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <Button 
+                          type="submit" 
+                          className="w-full bg-primary text-black hover:bg-primary/90"
+                          disabled={createZoneMutation.isPending}
+                        >
+                          {createZoneMutation.isPending ? "Adding..." : "Add Zone"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {postcodeZones.map((zone) => (
+                    <div key={zone.id} className="p-4 rounded-lg bg-white/5 border border-white/10">
+                      <h4 className="font-bold text-white">{zone.zoneName}</h4>
+                      <p className="text-sm text-primary font-mono">{zone.postcodePrefix}</p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-3 border-red-500/30 text-red-400 hover:bg-red-500/20"
+                        onClick={() => deleteZoneMutation.mutate(zone.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Zone-to-Zone Prices */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <PoundSterling className="w-5 h-5" /> Zone-to-Zone Prices
+                </CardTitle>
+                <Dialog open={showAddPrice} onOpenChange={setShowAddPrice}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-price">
+                      <Plus className="w-4 h-4 mr-2" /> Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <DialogHeader>
+                      <DialogTitle>Add Zone-to-Zone Price</DialogTitle>
+                    </DialogHeader>
+                    <Form {...priceForm}>
+                      <form onSubmit={priceForm.handleSubmit((data) => createPriceMutation.mutate(data))} className="space-y-4 mt-4">
+                        <FormField
+                          control={priceForm.control}
+                          name="fromZoneId"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>From Zone</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue placeholder="Select zone" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {postcodeZones.map((zone) => (
+                                    <SelectItem key={zone.id} value={zone.id}>{zone.zoneName}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={priceForm.control}
+                          name="toZoneId"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>To Zone</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue placeholder="Select zone" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {postcodeZones.map((zone) => (
+                                    <SelectItem key={zone.id} value={zone.id}>{zone.zoneName}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={priceForm.control}
+                          name="basePrice"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Price (£)</FormLabel>
+                              <FormControl>
+                                <Input placeholder="50.00" className="bg-white/5 border-white/10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <Button 
+                          type="submit" 
+                          className="w-full bg-primary text-black hover:bg-primary/90"
+                          disabled={createPriceMutation.isPending}
+                        >
+                          {createPriceMutation.isPending ? "Adding..." : "Add Price"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {postcodePrices.map((price) => (
+                    <div key={price.id} className="p-4 rounded-lg bg-white/5 border border-white/10">
+                      <div className="text-sm text-white/60 mb-2">
+                        {getZoneName(price.fromZoneId)} → {getZoneName(price.toZoneId)}
+                      </div>
+                      <div className="text-2xl font-bold text-primary">£{price.basePrice}</div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-3 border-red-500/30 text-red-400 hover:bg-red-500/20"
+                        onClick={() => deletePriceMutation.mutate(price.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Promotions */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Tag className="w-5 h-5" /> Promotions
+                </CardTitle>
+                <Dialog open={showAddPromo} onOpenChange={setShowAddPromo}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-promo">
+                      <Plus className="w-4 h-4 mr-2" /> Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Add Promotion</DialogTitle>
+                    </DialogHeader>
+                    <Form {...promoForm}>
+                      <form onSubmit={promoForm.handleSubmit((data) => createPromoMutation.mutate(data))} className="space-y-4 mt-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={promoForm.control}
+                            name="code"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Promo Code</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="SAVE20" className="bg-white/5 border-white/10 uppercase" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={promoForm.control}
+                            name="discountType"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Type</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger className="bg-white/5 border-white/10">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                                    <SelectItem value="percentage">Percentage (%)</SelectItem>
+                                    <SelectItem value="fixed">Fixed Amount (£)</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <FormField
+                          control={promoForm.control}
+                          name="discountValue"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Discount Value</FormLabel>
+                              <FormControl>
+                                <Input placeholder="10" className="bg-white/5 border-white/10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <Button 
+                          type="submit" 
+                          className="w-full bg-primary text-black hover:bg-primary/90"
+                          disabled={createPromoMutation.isPending}
+                        >
+                          {createPromoMutation.isPending ? "Adding..." : "Add Promotion"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {promotions.map((promo) => (
+                    <div key={promo.id} className="p-4 rounded-lg bg-white/5 border border-white/10">
+                      <div className="flex justify-between items-start mb-2">
+                        <h4 className="font-bold font-mono text-primary text-lg">{promo.code}</h4>
+                        <Badge className={promo.isActive ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
+                          {promo.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                      <div className="text-white font-semibold">
+                        {promo.discountType === "percentage" ? `${promo.discountValue}% off` : `£${promo.discountValue} off`}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-3 border-red-500/30 text-red-400 hover:bg-red-500/20"
+                        onClick={() => deletePromoMutation.mutate(promo.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* DOCUMENTS TAB */}
+          <TabsContent value="documents" className="space-y-6">
+            {/* Driver Documents */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <FileText className="w-5 h-5" /> Driver Documents (TFL Compliance)
+                </CardTitle>
+                <Dialog open={showAddDriverDoc} onOpenChange={setShowAddDriverDoc}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-driver-doc">
+                      <Plus className="w-4 h-4 mr-2" /> Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Add Driver Document Record</DialogTitle>
+                    </DialogHeader>
+                    <Form {...driverDocForm}>
+                      <form onSubmit={driverDocForm.handleSubmit((data) => createDriverDocMutation.mutate(data))} className="space-y-4 mt-4">
+                        <FormField
+                          control={driverDocForm.control}
+                          name="driverId"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Driver</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue placeholder="Select driver" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {drivers.map((driver) => (
+                                    <SelectItem key={driver.id} value={driver.id}>{driver.name}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={driverDocForm.control}
+                          name="documentType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Document Type</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue placeholder="Select type" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {DRIVER_DOCUMENT_TYPES.map((type) => (
+                                    <SelectItem key={type} value={type}>{formatDocumentType(type)}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={driverDocForm.control}
+                          name="expiryDate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Expiry Date</FormLabel>
+                              <FormControl>
+                                <Input type="date" className="bg-white/5 border-white/10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={driverDocForm.control}
+                          name="status"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Status</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {DOCUMENT_STATUS.map((status) => (
+                                    <SelectItem key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <Button 
+                          type="submit" 
+                          className="w-full bg-primary text-black hover:bg-primary/90"
+                          disabled={createDriverDocMutation.isPending}
+                        >
+                          {createDriverDocMutation.isPending ? "Adding..." : "Add Document"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10">
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Driver</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Document</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Status</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Expiry</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {driverDocuments.map((doc) => {
+                        const expiryInfo = getExpiryStatus(doc.expiryDate);
+                        return (
+                          <tr key={doc.id} className="border-b border-white/5 hover:bg-white/5" data-testid={`row-driver-doc-${doc.id}`}>
+                            <td className="py-3 px-4 text-white">{getDriverName(doc.driverId)}</td>
+                            <td className="py-3 px-4 text-white">{formatDocumentType(doc.documentType)}</td>
+                            <td className="py-3 px-4">
+                              <Badge className={getStatusBadge(doc.status)}>{doc.status}</Badge>
+                            </td>
+                            <td className="py-3 px-4">
+                              {doc.expiryDate ? (
+                                <div className="flex items-center gap-2">
+                                  <span className="text-white">{new Date(doc.expiryDate).toLocaleDateString()}</span>
+                                  {expiryInfo && expiryInfo.status !== 'valid' && (
+                                    <Badge className={expiryInfo.color}>
+                                      {expiryInfo.status === 'expired' ? 'Expired' : `${expiryInfo.days}d`}
+                                    </Badge>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-white/40">N/A</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex gap-2">
+                                {doc.status !== 'verified' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-green-500/30 text-green-400 hover:bg-green-500/20"
+                                    onClick={() => verifyDriverDocMutation.mutate({ id: doc.id, status: 'verified' })}
+                                  >
+                                    <Check className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                {doc.status !== 'rejected' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                                    onClick={() => verifyDriverDocMutation.mutate({ id: doc.id, status: 'rejected' })}
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="border-white/10 text-white/60 hover:bg-white/10"
+                                  onClick={() => deleteDriverDocMutation.mutate(doc.id)}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {driverDocuments.length === 0 && (
+                    <div className="text-center py-12 text-white/60">
+                      <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No driver documents recorded</p>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Vehicle Documents */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Shield className="w-5 h-5" /> Vehicle Documents (TFL Compliance)
+                </CardTitle>
+                <Dialog open={showAddVehicleDoc} onOpenChange={setShowAddVehicleDoc}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-vehicle-doc">
+                      <Plus className="w-4 h-4 mr-2" /> Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Add Vehicle Document Record</DialogTitle>
+                    </DialogHeader>
+                    <Form {...vehicleDocForm}>
+                      <form onSubmit={vehicleDocForm.handleSubmit((data) => createVehicleDocMutation.mutate(data))} className="space-y-4 mt-4">
+                        <FormField
+                          control={vehicleDocForm.control}
+                          name="vehicleId"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Vehicle</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue placeholder="Select vehicle" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {vehicles.map((vehicle) => (
+                                    <SelectItem key={vehicle.id} value={vehicle.id}>
+                                      {vehicle.make} {vehicle.model} ({vehicle.registrationNumber})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={vehicleDocForm.control}
+                          name="documentType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Document Type</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue placeholder="Select type" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {VEHICLE_DOCUMENT_TYPES.map((type) => (
+                                    <SelectItem key={type} value={type}>{formatDocumentType(type)}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={vehicleDocForm.control}
+                          name="expiryDate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Expiry Date</FormLabel>
+                              <FormControl>
+                                <Input type="date" className="bg-white/5 border-white/10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={vehicleDocForm.control}
+                          name="status"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Status</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="bg-white/5 border-white/10">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="bg-zinc-900 border-zinc-800">
+                                  {DOCUMENT_STATUS.map((status) => (
+                                    <SelectItem key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <Button 
+                          type="submit" 
+                          className="w-full bg-primary text-black hover:bg-primary/90"
+                          disabled={createVehicleDocMutation.isPending}
+                        >
+                          {createVehicleDocMutation.isPending ? "Adding..." : "Add Document"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10">
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Vehicle</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Document</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Status</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Expiry</th>
+                        <th className="text-left py-3 px-4 text-white/60 font-medium">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vehicleDocuments.map((doc) => {
+                        const expiryInfo = getExpiryStatus(doc.expiryDate);
+                        return (
+                          <tr key={doc.id} className="border-b border-white/5 hover:bg-white/5" data-testid={`row-vehicle-doc-${doc.id}`}>
+                            <td className="py-3 px-4 text-white">{getVehicleInfo(doc.vehicleId)}</td>
+                            <td className="py-3 px-4 text-white">{formatDocumentType(doc.documentType)}</td>
+                            <td className="py-3 px-4">
+                              <Badge className={getStatusBadge(doc.status)}>{doc.status}</Badge>
+                            </td>
+                            <td className="py-3 px-4">
+                              {doc.expiryDate ? (
+                                <div className="flex items-center gap-2">
+                                  <span className="text-white">{new Date(doc.expiryDate).toLocaleDateString()}</span>
+                                  {expiryInfo && expiryInfo.status !== 'valid' && (
+                                    <Badge className={expiryInfo.color}>
+                                      {expiryInfo.status === 'expired' ? 'Expired' : `${expiryInfo.days}d`}
+                                    </Badge>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-white/40">N/A</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex gap-2">
+                                {doc.status !== 'verified' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-green-500/30 text-green-400 hover:bg-green-500/20"
+                                    onClick={() => verifyVehicleDocMutation.mutate({ id: doc.id, status: 'verified' })}
+                                  >
+                                    <Check className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                {doc.status !== 'rejected' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                                    onClick={() => verifyVehicleDocMutation.mutate({ id: doc.id, status: 'rejected' })}
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="border-white/10 text-white/60 hover:bg-white/10"
+                                  onClick={() => deleteVehicleDocMutation.mutate(doc.id)}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {vehicleDocuments.length === 0 && (
+                    <div className="text-center py-12 text-white/60">
+                      <Shield className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No vehicle documents recorded</p>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>
