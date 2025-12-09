@@ -93,7 +93,7 @@
   --card-foreground: 0 0% 98%;
   --popover: 240 10% 3.9%;
   --popover-foreground: 0 0% 98%;
-  --primary: 45 93% 47%;
+  --primary: 48 100% 50%; /* Brighter, more vibrant Gold */
   --primary-foreground: 240 5.9% 10%;
   --secondary: 240 3.7% 15.9%;
   --secondary-foreground: 0 0% 98%;
@@ -105,13 +105,14 @@
   --destructive-foreground: 0 0% 98%;
   --border: 240 3.7% 15.9%;
   --input: 240 3.7% 15.9%;
-  --ring: 45 93% 47%;
+  --ring: 48 100% 50%;
   --radius: 0.5rem;
 }
 
 body {
   @apply bg-background text-foreground;
   font-family: 'Inter', sans-serif;
+  background-image: radial-gradient(circle at 50% 0%, #1a1a1a 0%, #000000 100%); /* Add subtle gradient depth */
 }
 
 /* Leaflet Map Fixes */

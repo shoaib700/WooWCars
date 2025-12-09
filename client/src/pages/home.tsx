@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import BookingWidget from "@/components/booking-widget";
-import heroImage from '@assets/generated_images/dark_cinematic_city_street_at_night_with_light_trails.png';
+import heroImage from '@assets/generated_images/luxury_black_mercedes_s-class_chauffeur_car_parked_in_foreground.png';
 import { ShieldCheck, Clock, Award, Star, Phone, Mail, MapPin, Plane, Car, UserCheck, Search, Globe, ChevronRight, Luggage, Map, Calculator, Languages, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SEO } from "@/components/seo";
@@ -221,18 +221,50 @@ export default function Home() {
             <p className="text-white/50 max-w-2xl mx-auto">{t('fleet.desc')}</p>
           </div>
           
-          <div className="grid md:grid-cols-3 gap-6">
-            {VEHICLES.slice(0, 3).map((vehicle) => (
-              <div key={vehicle.id} className="bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-primary/50 transition-colors">
-                <div className="h-40 mb-4 bg-black/20 rounded-xl flex items-center justify-center p-4">
-                  <img src={vehicleImages[vehicle.image]} alt={vehicle.name} className="w-full h-full object-contain" />
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {VEHICLES.map((vehicle) => (
+              <div key={vehicle.id} className="bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-primary/50 transition-all hover:-translate-y-1 duration-300 group">
+                <div className="h-48 mb-6 bg-gradient-to-br from-white/5 to-transparent rounded-xl flex items-center justify-center p-4 relative overflow-hidden">
+                  <div className="absolute top-2 right-2 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/10 text-xs font-bold text-white uppercase tracking-wider">
+                    {vehicle.type}
+                  </div>
+                  <img src={vehicleImages[vehicle.image]} alt={vehicle.name} className="w-full h-full object-contain transform group-hover:scale-110 transition-transform duration-500" />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-1">{vehicle.name}</h3>
-                <p className="text-white/50 text-sm mb-4">{vehicle.description}</p>
-                <div className="flex items-center gap-4 text-sm text-white/60">
-                  <span className="flex items-center gap-1"><Users className="w-4 h-4 text-primary" /> {vehicle.capacity}</span>
-                  <span className="flex items-center gap-1"><Luggage className="w-4 h-4 text-primary" /> {vehicle.luggage}</span>
+                
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h3 className="text-xl font-bold text-white mb-1">{vehicle.name}</h3>
+                    <p className="text-primary font-bold text-lg">{formatPrice(vehicle.basePrice)} <span className="text-xs text-white/40 font-normal">est. base</span></p>
+                  </div>
                 </div>
+                
+                <p className="text-white/60 text-sm mb-6 line-clamp-2 min-h-[40px]">{vehicle.description}</p>
+                
+                <div className="grid grid-cols-2 gap-3 mb-6">
+                  <div className="flex items-center gap-3 bg-white/5 p-2 rounded-lg border border-white/5">
+                    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                      <Users className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-[10px] text-white/40 uppercase font-bold">Passengers</span>
+                      <span className="text-sm font-bold text-white">Up to {vehicle.capacity}</span>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-3 bg-white/5 p-2 rounded-lg border border-white/5">
+                    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                      <Luggage className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-[10px] text-white/40 uppercase font-bold">Luggage</span>
+                      <span className="text-sm font-bold text-white">{vehicle.luggage} Bags</span>
+                    </div>
+                  </div>
+                </div>
+
+                <Button className="w-full bg-white/10 hover:bg-primary hover:text-black text-white border border-white/10 transition-colors" onClick={() => document.getElementById('booking-widget')?.scrollIntoView({ behavior: 'smooth' })}>
+                  Book This Vehicle
+                </Button>
               </div>
             ))}
           </div>
