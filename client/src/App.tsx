@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import AdminDashboard from "@/pages/admin";
+import PricingManagement from "@/pages/pricing";
 import "@/lib/i18n"; // Initialize i18n
 import { CurrencyProvider } from "@/lib/currency-context";
 
@@ -14,6 +15,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/admin" component={AdminDashboard} />
+      <Route path="/admin/pricing" component={PricingManagement} />
       <Route component={NotFound} />
     </Switch>
   );

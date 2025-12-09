@@ -92,3 +92,98 @@ export const insertContactMessageSchema = createInsertSchema(contactMessages).om
 });
 export type InsertContactMessage = z.infer<typeof insertContactMessageSchema>;
 export type ContactMessage = typeof contactMessages.$inferSelect;
+
+// Pricing Tables
+
+export const mileageRates = pgTable("mileage_rates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  ratePerMile: decimal("rate_per_mile", { precision: 10, scale: 2 }).notNull(),
+  minimumFare: decimal("minimum_fare", { precision: 10, scale: 2 }).notNull().default('10.00'),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMileageRateSchema = createInsertSchema(mileageRates).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertMileageRate = z.infer<typeof insertMileageRateSchema>;
+export type MileageRate = typeof mileageRates.$inferSelect;
+
+export const postcodeZones = pgTable("postcode_zones", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  zoneName: text("zone_name").notNull(),
+  postcodePrefix: text("postcode_prefix").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPostcodeZoneSchema = createInsertSchema(postcodeZones).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertPostcodeZone = z.infer<typeof insertPostcodeZoneSchema>;
+export type PostcodeZone = typeof postcodeZones.$inferSelect;
+
+export const postcodePrices = pgTable("postcode_prices", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  fromZoneId: varchar("from_zone_id").references(() => postcodeZones.id).notNull(),
+  toZoneId: varchar("to_zone_id").references(() => postcodeZones.id).notNull(),
+  basePrice: decimal("base_price", { precision: 10, scale: 2 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPostcodePriceSchema = createInsertSchema(postcodePrices).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertPostcodePrice = z.infer<typeof insertPostcodePriceSchema>;
+export type PostcodePrice = typeof postcodePrices.$inferSelect;
+
+export const vehicleTypes = pgTable("vehicle_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  description: text("description"),
+  maxPassengers: integer("max_passengers").notNull(),
+  maxLuggage: integer("max_luggage").notNull(),
+  basePrice: decimal("base_price", { precision: 10, scale: 2 }).notNull(),
+  pricePerMile: decimal("price_per_mile", { precision: 10, scale: 2 }).notNull(),
+  perPassengerSurcharge: decimal("per_passenger_surcharge", { precision: 10, scale: 2 }).default('0.00'),
+  perLuggageSurcharge: decimal("per_luggage_surcharge", { precision: 10, scale: 2 }).default('0.00'),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVehicleTypeSchema = createInsertSchema(vehicleTypes).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertVehicleType = z.infer<typeof insertVehicleTypeSchema>;
+export type VehicleType = typeof vehicleTypes.$inferSelect;
+
+export const promotions = pgTable("promotions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(),
+  description: text("description"),
+  discountType: text("discount_type").notNull(),
+  discountValue: decimal("discount_value", { precision: 10, scale: 2 }).notNull(),
+  minBookingAmount: decimal("min_booking_amount", { precision: 10, scale: 2 }).default('0.00'),
+  maxUses: integer("max_uses"),
+  usedCount: integer("used_count").default(0),
+  validFrom: timestamp("valid_from"),
+  validTo: timestamp("valid_to"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPromotionSchema = createInsertSchema(promotions).omit({
+  id: true,
+  usedCount: true,
+  createdAt: true,
+});
+export type InsertPromotion = z.infer<typeof insertPromotionSchema>;
+export type Promotion = typeof promotions.$inferSelect;

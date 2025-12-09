@@ -2,10 +2,15 @@ import {
   type User, type InsertUser, users,
   type Driver, type InsertDriver, drivers,
   type Booking, type InsertBooking, bookings,
-  type ContactMessage, type InsertContactMessage, contactMessages
+  type ContactMessage, type InsertContactMessage, contactMessages,
+  type MileageRate, type InsertMileageRate, mileageRates,
+  type PostcodeZone, type InsertPostcodeZone, postcodeZones,
+  type PostcodePrice, type InsertPostcodePrice, postcodePrices,
+  type VehicleType, type InsertVehicleType, vehicleTypes,
+  type Promotion, type InsertPromotion, promotions
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 
 function generateBookingRef(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -38,6 +43,44 @@ export interface IStorage {
   getContactMessages(): Promise<ContactMessage[]>;
   createContactMessage(message: InsertContactMessage): Promise<ContactMessage>;
   updateContactMessageStatus(id: string, status: string): Promise<ContactMessage | undefined>;
+  
+  // Mileage Rates
+  getMileageRates(): Promise<MileageRate[]>;
+  getMileageRate(id: string): Promise<MileageRate | undefined>;
+  createMileageRate(rate: InsertMileageRate): Promise<MileageRate>;
+  updateMileageRate(id: string, rate: Partial<InsertMileageRate>): Promise<MileageRate | undefined>;
+  deleteMileageRate(id: string): Promise<boolean>;
+  
+  // Postcode Zones
+  getPostcodeZones(): Promise<PostcodeZone[]>;
+  getPostcodeZone(id: string): Promise<PostcodeZone | undefined>;
+  createPostcodeZone(zone: InsertPostcodeZone): Promise<PostcodeZone>;
+  updatePostcodeZone(id: string, zone: Partial<InsertPostcodeZone>): Promise<PostcodeZone | undefined>;
+  deletePostcodeZone(id: string): Promise<boolean>;
+  
+  // Postcode Prices
+  getPostcodePrices(): Promise<PostcodePrice[]>;
+  getPostcodePrice(id: string): Promise<PostcodePrice | undefined>;
+  getPostcodePriceByZones(fromZoneId: string, toZoneId: string): Promise<PostcodePrice | undefined>;
+  createPostcodePrice(price: InsertPostcodePrice): Promise<PostcodePrice>;
+  updatePostcodePrice(id: string, price: Partial<InsertPostcodePrice>): Promise<PostcodePrice | undefined>;
+  deletePostcodePrice(id: string): Promise<boolean>;
+  
+  // Vehicle Types
+  getVehicleTypes(): Promise<VehicleType[]>;
+  getVehicleType(id: string): Promise<VehicleType | undefined>;
+  createVehicleType(type: InsertVehicleType): Promise<VehicleType>;
+  updateVehicleType(id: string, type: Partial<InsertVehicleType>): Promise<VehicleType | undefined>;
+  deleteVehicleType(id: string): Promise<boolean>;
+  
+  // Promotions
+  getPromotions(): Promise<Promotion[]>;
+  getPromotion(id: string): Promise<Promotion | undefined>;
+  getPromotionByCode(code: string): Promise<Promotion | undefined>;
+  createPromotion(promo: InsertPromotion): Promise<Promotion>;
+  updatePromotion(id: string, promo: Partial<InsertPromotion>): Promise<Promotion | undefined>;
+  deletePromotion(id: string): Promise<boolean>;
+  incrementPromotionUse(id: string): Promise<Promotion | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -165,6 +208,174 @@ export class DatabaseStorage implements IStorage {
     const [updated] = await db.update(contactMessages)
       .set({ status })
       .where(eq(contactMessages.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Mileage Rates
+  async getMileageRates(): Promise<MileageRate[]> {
+    return db.select().from(mileageRates).orderBy(desc(mileageRates.createdAt));
+  }
+
+  async getMileageRate(id: string): Promise<MileageRate | undefined> {
+    const [rate] = await db.select().from(mileageRates).where(eq(mileageRates.id, id));
+    return rate;
+  }
+
+  async createMileageRate(rate: InsertMileageRate): Promise<MileageRate> {
+    const [newRate] = await db.insert(mileageRates).values(rate).returning();
+    return newRate;
+  }
+
+  async updateMileageRate(id: string, rate: Partial<InsertMileageRate>): Promise<MileageRate | undefined> {
+    const [updated] = await db.update(mileageRates)
+      .set(rate)
+      .where(eq(mileageRates.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteMileageRate(id: string): Promise<boolean> {
+    const result = await db.delete(mileageRates).where(eq(mileageRates.id, id));
+    return true;
+  }
+
+  // Postcode Zones
+  async getPostcodeZones(): Promise<PostcodeZone[]> {
+    return db.select().from(postcodeZones).orderBy(postcodeZones.zoneName);
+  }
+
+  async getPostcodeZone(id: string): Promise<PostcodeZone | undefined> {
+    const [zone] = await db.select().from(postcodeZones).where(eq(postcodeZones.id, id));
+    return zone;
+  }
+
+  async createPostcodeZone(zone: InsertPostcodeZone): Promise<PostcodeZone> {
+    const [newZone] = await db.insert(postcodeZones).values(zone).returning();
+    return newZone;
+  }
+
+  async updatePostcodeZone(id: string, zone: Partial<InsertPostcodeZone>): Promise<PostcodeZone | undefined> {
+    const [updated] = await db.update(postcodeZones)
+      .set(zone)
+      .where(eq(postcodeZones.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePostcodeZone(id: string): Promise<boolean> {
+    await db.delete(postcodeZones).where(eq(postcodeZones.id, id));
+    return true;
+  }
+
+  // Postcode Prices
+  async getPostcodePrices(): Promise<PostcodePrice[]> {
+    return db.select().from(postcodePrices).orderBy(desc(postcodePrices.createdAt));
+  }
+
+  async getPostcodePrice(id: string): Promise<PostcodePrice | undefined> {
+    const [price] = await db.select().from(postcodePrices).where(eq(postcodePrices.id, id));
+    return price;
+  }
+
+  async getPostcodePriceByZones(fromZoneId: string, toZoneId: string): Promise<PostcodePrice | undefined> {
+    const [price] = await db.select().from(postcodePrices)
+      .where(and(
+        eq(postcodePrices.fromZoneId, fromZoneId),
+        eq(postcodePrices.toZoneId, toZoneId)
+      ));
+    return price;
+  }
+
+  async createPostcodePrice(price: InsertPostcodePrice): Promise<PostcodePrice> {
+    const [newPrice] = await db.insert(postcodePrices).values(price).returning();
+    return newPrice;
+  }
+
+  async updatePostcodePrice(id: string, price: Partial<InsertPostcodePrice>): Promise<PostcodePrice | undefined> {
+    const [updated] = await db.update(postcodePrices)
+      .set(price)
+      .where(eq(postcodePrices.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePostcodePrice(id: string): Promise<boolean> {
+    await db.delete(postcodePrices).where(eq(postcodePrices.id, id));
+    return true;
+  }
+
+  // Vehicle Types
+  async getVehicleTypes(): Promise<VehicleType[]> {
+    return db.select().from(vehicleTypes).orderBy(vehicleTypes.sortOrder);
+  }
+
+  async getVehicleType(id: string): Promise<VehicleType | undefined> {
+    const [type] = await db.select().from(vehicleTypes).where(eq(vehicleTypes.id, id));
+    return type;
+  }
+
+  async createVehicleType(type: InsertVehicleType): Promise<VehicleType> {
+    const [newType] = await db.insert(vehicleTypes).values(type).returning();
+    return newType;
+  }
+
+  async updateVehicleType(id: string, type: Partial<InsertVehicleType>): Promise<VehicleType | undefined> {
+    const [updated] = await db.update(vehicleTypes)
+      .set(type)
+      .where(eq(vehicleTypes.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVehicleType(id: string): Promise<boolean> {
+    await db.delete(vehicleTypes).where(eq(vehicleTypes.id, id));
+    return true;
+  }
+
+  // Promotions
+  async getPromotions(): Promise<Promotion[]> {
+    return db.select().from(promotions).orderBy(desc(promotions.createdAt));
+  }
+
+  async getPromotion(id: string): Promise<Promotion | undefined> {
+    const [promo] = await db.select().from(promotions).where(eq(promotions.id, id));
+    return promo;
+  }
+
+  async getPromotionByCode(code: string): Promise<Promotion | undefined> {
+    const [promo] = await db.select().from(promotions).where(eq(promotions.code, code.toUpperCase()));
+    return promo;
+  }
+
+  async createPromotion(promo: InsertPromotion): Promise<Promotion> {
+    const [newPromo] = await db.insert(promotions).values({
+      ...promo,
+      code: promo.code.toUpperCase()
+    }).returning();
+    return newPromo;
+  }
+
+  async updatePromotion(id: string, promo: Partial<InsertPromotion>): Promise<Promotion | undefined> {
+    const updateData = promo.code ? { ...promo, code: promo.code.toUpperCase() } : promo;
+    const [updated] = await db.update(promotions)
+      .set(updateData)
+      .where(eq(promotions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePromotion(id: string): Promise<boolean> {
+    await db.delete(promotions).where(eq(promotions.id, id));
+    return true;
+  }
+
+  async incrementPromotionUse(id: string): Promise<Promotion | undefined> {
+    const promo = await this.getPromotion(id);
+    if (!promo) return undefined;
+    const [updated] = await db.update(promotions)
+      .set({ usedCount: (promo.usedCount || 0) + 1 })
+      .where(eq(promotions.id, id))
       .returning();
     return updated;
   }

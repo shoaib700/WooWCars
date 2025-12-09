@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { 
   Car, Users, Clock, MapPin, Phone, Mail, Plane, 
   CheckCircle2, XCircle, AlertCircle, RefreshCw,
-  ChevronDown, Filter, Search, UserPlus, Truck
+  ChevronDown, Filter, Search, UserPlus, Truck, PoundSterling
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -218,6 +218,14 @@ export default function AdminDashboard() {
                 className="border-white/10 hover:bg-white/10"
               >
                 <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => window.location.href = "/admin/pricing"}
+                className="border-white/10 hover:bg-white/10"
+              >
+                <PoundSterling className="w-4 h-4 mr-2" /> Pricing
               </Button>
               <Button 
                 variant="outline" 

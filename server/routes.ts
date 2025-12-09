@@ -1,7 +1,11 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertBookingSchema, insertDriverSchema, insertContactMessageSchema } from "@shared/schema";
+import { 
+  insertBookingSchema, insertDriverSchema, insertContactMessageSchema,
+  insertMileageRateSchema, insertPostcodeZoneSchema, insertPostcodePriceSchema,
+  insertVehicleTypeSchema, insertPromotionSchema
+} from "@shared/schema";
 import { z } from "zod";
 
 const bookingStatusSchema = z.enum(['pending', 'confirmed', 'assigned', 'in_progress', 'completed', 'cancelled']);
@@ -197,6 +201,258 @@ export async function registerRoutes(
       res.json(message);
     } catch (error) {
       res.status(500).json({ error: "Failed to update message status" });
+    }
+  });
+
+  // Mileage Rates API
+  app.get("/api/mileage-rates", async (req, res) => {
+    try {
+      const rates = await storage.getMileageRates();
+      res.json(rates);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch mileage rates" });
+    }
+  });
+
+  app.post("/api/mileage-rates", async (req, res) => {
+    try {
+      const parsed = insertMileageRateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid mileage rate data", details: parsed.error.errors });
+      }
+      const rate = await storage.createMileageRate(parsed.data);
+      res.status(201).json(rate);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create mileage rate" });
+    }
+  });
+
+  app.patch("/api/mileage-rates/:id", async (req, res) => {
+    try {
+      const parsed = insertMileageRateSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid mileage rate data", details: parsed.error.errors });
+      }
+      const rate = await storage.updateMileageRate(req.params.id, parsed.data);
+      if (!rate) {
+        return res.status(404).json({ error: "Mileage rate not found" });
+      }
+      res.json(rate);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update mileage rate" });
+    }
+  });
+
+  app.delete("/api/mileage-rates/:id", async (req, res) => {
+    try {
+      await storage.deleteMileageRate(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete mileage rate" });
+    }
+  });
+
+  // Postcode Zones API
+  app.get("/api/postcode-zones", async (req, res) => {
+    try {
+      const zones = await storage.getPostcodeZones();
+      res.json(zones);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch postcode zones" });
+    }
+  });
+
+  app.post("/api/postcode-zones", async (req, res) => {
+    try {
+      const parsed = insertPostcodeZoneSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid postcode zone data", details: parsed.error.errors });
+      }
+      const zone = await storage.createPostcodeZone(parsed.data);
+      res.status(201).json(zone);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create postcode zone" });
+    }
+  });
+
+  app.patch("/api/postcode-zones/:id", async (req, res) => {
+    try {
+      const parsed = insertPostcodeZoneSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid postcode zone data", details: parsed.error.errors });
+      }
+      const zone = await storage.updatePostcodeZone(req.params.id, parsed.data);
+      if (!zone) {
+        return res.status(404).json({ error: "Postcode zone not found" });
+      }
+      res.json(zone);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update postcode zone" });
+    }
+  });
+
+  app.delete("/api/postcode-zones/:id", async (req, res) => {
+    try {
+      await storage.deletePostcodeZone(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete postcode zone" });
+    }
+  });
+
+  // Postcode Prices API
+  app.get("/api/postcode-prices", async (req, res) => {
+    try {
+      const prices = await storage.getPostcodePrices();
+      res.json(prices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch postcode prices" });
+    }
+  });
+
+  app.post("/api/postcode-prices", async (req, res) => {
+    try {
+      const parsed = insertPostcodePriceSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid postcode price data", details: parsed.error.errors });
+      }
+      const price = await storage.createPostcodePrice(parsed.data);
+      res.status(201).json(price);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create postcode price" });
+    }
+  });
+
+  app.patch("/api/postcode-prices/:id", async (req, res) => {
+    try {
+      const parsed = insertPostcodePriceSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid postcode price data", details: parsed.error.errors });
+      }
+      const price = await storage.updatePostcodePrice(req.params.id, parsed.data);
+      if (!price) {
+        return res.status(404).json({ error: "Postcode price not found" });
+      }
+      res.json(price);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update postcode price" });
+    }
+  });
+
+  app.delete("/api/postcode-prices/:id", async (req, res) => {
+    try {
+      await storage.deletePostcodePrice(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete postcode price" });
+    }
+  });
+
+  // Vehicle Types API
+  app.get("/api/vehicle-types", async (req, res) => {
+    try {
+      const types = await storage.getVehicleTypes();
+      res.json(types);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicle types" });
+    }
+  });
+
+  app.post("/api/vehicle-types", async (req, res) => {
+    try {
+      const parsed = insertVehicleTypeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid vehicle type data", details: parsed.error.errors });
+      }
+      const type = await storage.createVehicleType(parsed.data);
+      res.status(201).json(type);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create vehicle type" });
+    }
+  });
+
+  app.patch("/api/vehicle-types/:id", async (req, res) => {
+    try {
+      const parsed = insertVehicleTypeSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid vehicle type data", details: parsed.error.errors });
+      }
+      const type = await storage.updateVehicleType(req.params.id, parsed.data);
+      if (!type) {
+        return res.status(404).json({ error: "Vehicle type not found" });
+      }
+      res.json(type);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update vehicle type" });
+    }
+  });
+
+  app.delete("/api/vehicle-types/:id", async (req, res) => {
+    try {
+      await storage.deleteVehicleType(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete vehicle type" });
+    }
+  });
+
+  // Promotions API
+  app.get("/api/promotions", async (req, res) => {
+    try {
+      const promos = await storage.getPromotions();
+      res.json(promos);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch promotions" });
+    }
+  });
+
+  app.get("/api/promotions/code/:code", async (req, res) => {
+    try {
+      const promo = await storage.getPromotionByCode(req.params.code);
+      if (!promo) {
+        return res.status(404).json({ error: "Promotion not found" });
+      }
+      res.json(promo);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch promotion" });
+    }
+  });
+
+  app.post("/api/promotions", async (req, res) => {
+    try {
+      const parsed = insertPromotionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid promotion data", details: parsed.error.errors });
+      }
+      const promo = await storage.createPromotion(parsed.data);
+      res.status(201).json(promo);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create promotion" });
+    }
+  });
+
+  app.patch("/api/promotions/:id", async (req, res) => {
+    try {
+      const parsed = insertPromotionSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid promotion data", details: parsed.error.errors });
+      }
+      const promo = await storage.updatePromotion(req.params.id, parsed.data);
+      if (!promo) {
+        return res.status(404).json({ error: "Promotion not found" });
+      }
+      res.json(promo);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update promotion" });
+    }
+  });
+
+  app.delete("/api/promotions/:id", async (req, res) => {
+    try {
+      await storage.deletePromotion(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete promotion" });
     }
   });
 
