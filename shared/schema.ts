@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, decimal } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, decimal, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -187,3 +187,98 @@ export const insertPromotionSchema = createInsertSchema(promotions).omit({
 });
 export type InsertPromotion = z.infer<typeof insertPromotionSchema>;
 export type Promotion = typeof promotions.$inferSelect;
+
+// Vehicles table (actual vehicles, separate from vehicleTypes which are pricing categories)
+export const vehicles = pgTable("vehicles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  driverId: varchar("driver_id").references(() => drivers.id),
+  make: text("make").notNull(),
+  model: text("model").notNull(),
+  year: integer("year"),
+  registrationNumber: text("registration_number").notNull().unique(),
+  color: text("color"),
+  vehicleTypeId: varchar("vehicle_type_id").references(() => vehicleTypes.id),
+  status: text("status").notNull().default('pending'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVehicleSchema = createInsertSchema(vehicles).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
+export type Vehicle = typeof vehicles.$inferSelect;
+
+// Driver Documents table
+export const driverDocuments = pgTable("driver_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  driverId: varchar("driver_id").references(() => drivers.id).notNull(),
+  documentType: text("document_type").notNull(),
+  fileName: text("file_name"),
+  fileUrl: text("file_url"),
+  expiryDate: timestamp("expiry_date"),
+  status: text("status").notNull().default('pending'),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+  verifiedBy: varchar("verified_by"),
+  verifiedAt: timestamp("verified_at"),
+}, (table) => [
+  uniqueIndex("driver_document_type_idx").on(table.driverId, table.documentType)
+]);
+
+export const insertDriverDocumentSchema = createInsertSchema(driverDocuments).omit({
+  id: true,
+  uploadedAt: true,
+  verifiedBy: true,
+  verifiedAt: true,
+});
+export type InsertDriverDocument = z.infer<typeof insertDriverDocumentSchema>;
+export type DriverDocument = typeof driverDocuments.$inferSelect;
+
+// Vehicle Documents table
+export const vehicleDocuments = pgTable("vehicle_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").references(() => vehicles.id).notNull(),
+  documentType: text("document_type").notNull(),
+  fileName: text("file_name"),
+  fileUrl: text("file_url"),
+  expiryDate: timestamp("expiry_date"),
+  status: text("status").notNull().default('pending'),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+  verifiedBy: varchar("verified_by"),
+  verifiedAt: timestamp("verified_at"),
+}, (table) => [
+  uniqueIndex("vehicle_document_type_idx").on(table.vehicleId, table.documentType)
+]);
+
+export const insertVehicleDocumentSchema = createInsertSchema(vehicleDocuments).omit({
+  id: true,
+  uploadedAt: true,
+  verifiedBy: true,
+  verifiedAt: true,
+});
+export type InsertVehicleDocument = z.infer<typeof insertVehicleDocumentSchema>;
+export type VehicleDocument = typeof vehicleDocuments.$inferSelect;
+
+// Document type constants for TFL compliance
+export const DRIVER_DOCUMENT_TYPES = [
+  'private_hire_license',
+  'dbs_certificate',
+  'medical_certificate',
+  'right_to_work',
+  'proof_of_address',
+  'profile_photo'
+] as const;
+
+export const VEHICLE_DOCUMENT_TYPES = [
+  'vehicle_insurance',
+  'mot_certificate',
+  'v5c_logbook',
+  'phv_license'
+] as const;
+
+export const DOCUMENT_STATUS = ['pending', 'uploaded', 'verified', 'rejected', 'expired'] as const;
+
+// Zod schemas for document type validation
+export const driverDocumentTypeSchema = z.enum(DRIVER_DOCUMENT_TYPES);
+export const vehicleDocumentTypeSchema = z.enum(VEHICLE_DOCUMENT_TYPES);
+export const documentStatusSchema = z.enum(DOCUMENT_STATUS);

@@ -7,7 +7,10 @@ import {
   type PostcodeZone, type InsertPostcodeZone, postcodeZones,
   type PostcodePrice, type InsertPostcodePrice, postcodePrices,
   type VehicleType, type InsertVehicleType, vehicleTypes,
-  type Promotion, type InsertPromotion, promotions
+  type Promotion, type InsertPromotion, promotions,
+  type Vehicle, type InsertVehicle, vehicles,
+  type DriverDocument, type InsertDriverDocument, driverDocuments,
+  type VehicleDocument, type InsertVehicleDocument, vehicleDocuments
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -81,6 +84,32 @@ export interface IStorage {
   updatePromotion(id: string, promo: Partial<InsertPromotion>): Promise<Promotion | undefined>;
   deletePromotion(id: string): Promise<boolean>;
   incrementPromotionUse(id: string): Promise<Promotion | undefined>;
+  
+  // Vehicles
+  getVehicles(): Promise<Vehicle[]>;
+  getVehicle(id: string): Promise<Vehicle | undefined>;
+  getVehiclesByDriver(driverId: string): Promise<Vehicle[]>;
+  createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
+  updateVehicle(id: string, vehicle: Partial<InsertVehicle>): Promise<Vehicle | undefined>;
+  deleteVehicle(id: string): Promise<boolean>;
+  
+  // Driver Documents
+  getDriverDocuments(): Promise<DriverDocument[]>;
+  getDriverDocument(id: string): Promise<DriverDocument | undefined>;
+  getDriverDocumentsByDriver(driverId: string): Promise<DriverDocument[]>;
+  createDriverDocument(doc: InsertDriverDocument): Promise<DriverDocument>;
+  updateDriverDocument(id: string, doc: Partial<InsertDriverDocument>): Promise<DriverDocument | undefined>;
+  verifyDriverDocument(id: string, verifiedBy: string): Promise<DriverDocument | undefined>;
+  deleteDriverDocument(id: string): Promise<boolean>;
+  
+  // Vehicle Documents
+  getVehicleDocuments(): Promise<VehicleDocument[]>;
+  getVehicleDocument(id: string): Promise<VehicleDocument | undefined>;
+  getVehicleDocumentsByVehicle(vehicleId: string): Promise<VehicleDocument[]>;
+  createVehicleDocument(doc: InsertVehicleDocument): Promise<VehicleDocument>;
+  updateVehicleDocument(id: string, doc: Partial<InsertVehicleDocument>): Promise<VehicleDocument | undefined>;
+  verifyVehicleDocument(id: string, verifiedBy: string): Promise<VehicleDocument | undefined>;
+  deleteVehicleDocument(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -378,6 +407,118 @@ export class DatabaseStorage implements IStorage {
       .where(eq(promotions.id, id))
       .returning();
     return updated;
+  }
+
+  // Vehicles
+  async getVehicles(): Promise<Vehicle[]> {
+    return db.select().from(vehicles).orderBy(desc(vehicles.createdAt));
+  }
+
+  async getVehicle(id: string): Promise<Vehicle | undefined> {
+    const [vehicle] = await db.select().from(vehicles).where(eq(vehicles.id, id));
+    return vehicle;
+  }
+
+  async getVehiclesByDriver(driverId: string): Promise<Vehicle[]> {
+    return db.select().from(vehicles).where(eq(vehicles.driverId, driverId));
+  }
+
+  async createVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
+    const [newVehicle] = await db.insert(vehicles).values(vehicle).returning();
+    return newVehicle;
+  }
+
+  async updateVehicle(id: string, vehicle: Partial<InsertVehicle>): Promise<Vehicle | undefined> {
+    const [updated] = await db.update(vehicles)
+      .set(vehicle)
+      .where(eq(vehicles.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVehicle(id: string): Promise<boolean> {
+    await db.delete(vehicles).where(eq(vehicles.id, id));
+    return true;
+  }
+
+  // Driver Documents
+  async getDriverDocuments(): Promise<DriverDocument[]> {
+    return db.select().from(driverDocuments).orderBy(desc(driverDocuments.uploadedAt));
+  }
+
+  async getDriverDocument(id: string): Promise<DriverDocument | undefined> {
+    const [doc] = await db.select().from(driverDocuments).where(eq(driverDocuments.id, id));
+    return doc;
+  }
+
+  async getDriverDocumentsByDriver(driverId: string): Promise<DriverDocument[]> {
+    return db.select().from(driverDocuments).where(eq(driverDocuments.driverId, driverId));
+  }
+
+  async createDriverDocument(doc: InsertDriverDocument): Promise<DriverDocument> {
+    const [newDoc] = await db.insert(driverDocuments).values(doc).returning();
+    return newDoc;
+  }
+
+  async updateDriverDocument(id: string, doc: Partial<InsertDriverDocument>): Promise<DriverDocument | undefined> {
+    const [updated] = await db.update(driverDocuments)
+      .set(doc)
+      .where(eq(driverDocuments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async verifyDriverDocument(id: string, verifiedBy: string): Promise<DriverDocument | undefined> {
+    const [updated] = await db.update(driverDocuments)
+      .set({ status: 'verified', verifiedBy, verifiedAt: new Date() })
+      .where(eq(driverDocuments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteDriverDocument(id: string): Promise<boolean> {
+    await db.delete(driverDocuments).where(eq(driverDocuments.id, id));
+    return true;
+  }
+
+  // Vehicle Documents
+  async getVehicleDocuments(): Promise<VehicleDocument[]> {
+    return db.select().from(vehicleDocuments).orderBy(desc(vehicleDocuments.uploadedAt));
+  }
+
+  async getVehicleDocument(id: string): Promise<VehicleDocument | undefined> {
+    const [doc] = await db.select().from(vehicleDocuments).where(eq(vehicleDocuments.id, id));
+    return doc;
+  }
+
+  async getVehicleDocumentsByVehicle(vehicleId: string): Promise<VehicleDocument[]> {
+    return db.select().from(vehicleDocuments).where(eq(vehicleDocuments.vehicleId, vehicleId));
+  }
+
+  async createVehicleDocument(doc: InsertVehicleDocument): Promise<VehicleDocument> {
+    const [newDoc] = await db.insert(vehicleDocuments).values(doc).returning();
+    return newDoc;
+  }
+
+  async updateVehicleDocument(id: string, doc: Partial<InsertVehicleDocument>): Promise<VehicleDocument | undefined> {
+    const [updated] = await db.update(vehicleDocuments)
+      .set(doc)
+      .where(eq(vehicleDocuments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async verifyVehicleDocument(id: string, verifiedBy: string): Promise<VehicleDocument | undefined> {
+    const [updated] = await db.update(vehicleDocuments)
+      .set({ status: 'verified', verifiedBy, verifiedAt: new Date() })
+      .where(eq(vehicleDocuments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVehicleDocument(id: string): Promise<boolean> {
+    await db.delete(vehicleDocuments).where(eq(vehicleDocuments.id, id));
+    return true;
   }
 }
 

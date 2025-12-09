@@ -4,7 +4,9 @@ import { storage } from "./storage";
 import { 
   insertBookingSchema, insertDriverSchema, insertContactMessageSchema,
   insertMileageRateSchema, insertPostcodeZoneSchema, insertPostcodePriceSchema,
-  insertVehicleTypeSchema, insertPromotionSchema
+  insertVehicleTypeSchema, insertPromotionSchema,
+  insertVehicleSchema, insertDriverDocumentSchema, insertVehicleDocumentSchema,
+  driverDocumentTypeSchema, vehicleDocumentTypeSchema, documentStatusSchema
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -453,6 +455,289 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete promotion" });
+    }
+  });
+
+  // Vehicles API
+  app.get("/api/vehicles", async (req, res) => {
+    try {
+      const vehicles = await storage.getVehicles();
+      res.json(vehicles);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicles" });
+    }
+  });
+
+  app.get("/api/vehicles/:id", async (req, res) => {
+    try {
+      const vehicle = await storage.getVehicle(req.params.id);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+      res.json(vehicle);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicle" });
+    }
+  });
+
+  app.get("/api/vehicles/driver/:driverId", async (req, res) => {
+    try {
+      const vehicles = await storage.getVehiclesByDriver(req.params.driverId);
+      res.json(vehicles);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicles" });
+    }
+  });
+
+  app.post("/api/vehicles", async (req, res) => {
+    try {
+      const parsed = insertVehicleSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid vehicle data", details: parsed.error.errors });
+      }
+      const vehicle = await storage.createVehicle(parsed.data);
+      res.status(201).json(vehicle);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create vehicle" });
+    }
+  });
+
+  app.patch("/api/vehicles/:id", async (req, res) => {
+    try {
+      const parsed = insertVehicleSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid vehicle data", details: parsed.error.errors });
+      }
+      const vehicle = await storage.updateVehicle(req.params.id, parsed.data);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+      res.json(vehicle);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update vehicle" });
+    }
+  });
+
+  app.delete("/api/vehicles/:id", async (req, res) => {
+    try {
+      await storage.deleteVehicle(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete vehicle" });
+    }
+  });
+
+  // Driver Documents API
+  app.get("/api/driver-documents", async (req, res) => {
+    try {
+      const docs = await storage.getDriverDocuments();
+      res.json(docs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch driver documents" });
+    }
+  });
+
+  app.get("/api/driver-documents/:id", async (req, res) => {
+    try {
+      const doc = await storage.getDriverDocument(req.params.id);
+      if (!doc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document" });
+    }
+  });
+
+  app.get("/api/driver-documents/driver/:driverId", async (req, res) => {
+    try {
+      const docs = await storage.getDriverDocumentsByDriver(req.params.driverId);
+      res.json(docs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  app.post("/api/driver-documents", async (req, res) => {
+    try {
+      const parsed = insertDriverDocumentSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid document data", details: parsed.error.errors });
+      }
+      const typeValid = driverDocumentTypeSchema.safeParse(parsed.data.documentType);
+      if (!typeValid.success) {
+        return res.status(400).json({ error: "Invalid document type", validTypes: driverDocumentTypeSchema.options });
+      }
+      if (parsed.data.status) {
+        const statusValid = documentStatusSchema.safeParse(parsed.data.status);
+        if (!statusValid.success) {
+          return res.status(400).json({ error: "Invalid status", validStatuses: documentStatusSchema.options });
+        }
+      }
+      const doc = await storage.createDriverDocument(parsed.data);
+      res.status(201).json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  app.patch("/api/driver-documents/:id", async (req, res) => {
+    try {
+      const parsed = insertDriverDocumentSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid document data", details: parsed.error.errors });
+      }
+      if (parsed.data.documentType) {
+        const typeValid = driverDocumentTypeSchema.safeParse(parsed.data.documentType);
+        if (!typeValid.success) {
+          return res.status(400).json({ error: "Invalid document type", validTypes: driverDocumentTypeSchema.options });
+        }
+      }
+      if (parsed.data.status) {
+        const statusValid = documentStatusSchema.safeParse(parsed.data.status);
+        if (!statusValid.success) {
+          return res.status(400).json({ error: "Invalid status", validStatuses: documentStatusSchema.options });
+        }
+      }
+      const doc = await storage.updateDriverDocument(req.params.id, parsed.data);
+      if (!doc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
+  app.patch("/api/driver-documents/:id/verify", async (req, res) => {
+    try {
+      const { verifiedBy } = req.body;
+      if (!verifiedBy) {
+        return res.status(400).json({ error: "Verifier ID is required" });
+      }
+      const doc = await storage.verifyDriverDocument(req.params.id, verifiedBy);
+      if (!doc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to verify document" });
+    }
+  });
+
+  app.delete("/api/driver-documents/:id", async (req, res) => {
+    try {
+      await storage.deleteDriverDocument(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  // Vehicle Documents API
+  app.get("/api/vehicle-documents", async (req, res) => {
+    try {
+      const docs = await storage.getVehicleDocuments();
+      res.json(docs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicle documents" });
+    }
+  });
+
+  app.get("/api/vehicle-documents/:id", async (req, res) => {
+    try {
+      const doc = await storage.getVehicleDocument(req.params.id);
+      if (!doc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document" });
+    }
+  });
+
+  app.get("/api/vehicle-documents/vehicle/:vehicleId", async (req, res) => {
+    try {
+      const docs = await storage.getVehicleDocumentsByVehicle(req.params.vehicleId);
+      res.json(docs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  app.post("/api/vehicle-documents", async (req, res) => {
+    try {
+      const parsed = insertVehicleDocumentSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid document data", details: parsed.error.errors });
+      }
+      const typeValid = vehicleDocumentTypeSchema.safeParse(parsed.data.documentType);
+      if (!typeValid.success) {
+        return res.status(400).json({ error: "Invalid document type", validTypes: vehicleDocumentTypeSchema.options });
+      }
+      if (parsed.data.status) {
+        const statusValid = documentStatusSchema.safeParse(parsed.data.status);
+        if (!statusValid.success) {
+          return res.status(400).json({ error: "Invalid status", validStatuses: documentStatusSchema.options });
+        }
+      }
+      const doc = await storage.createVehicleDocument(parsed.data);
+      res.status(201).json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  app.patch("/api/vehicle-documents/:id", async (req, res) => {
+    try {
+      const parsed = insertVehicleDocumentSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid document data", details: parsed.error.errors });
+      }
+      if (parsed.data.documentType) {
+        const typeValid = vehicleDocumentTypeSchema.safeParse(parsed.data.documentType);
+        if (!typeValid.success) {
+          return res.status(400).json({ error: "Invalid document type", validTypes: vehicleDocumentTypeSchema.options });
+        }
+      }
+      if (parsed.data.status) {
+        const statusValid = documentStatusSchema.safeParse(parsed.data.status);
+        if (!statusValid.success) {
+          return res.status(400).json({ error: "Invalid status", validStatuses: documentStatusSchema.options });
+        }
+      }
+      const doc = await storage.updateVehicleDocument(req.params.id, parsed.data);
+      if (!doc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
+  app.patch("/api/vehicle-documents/:id/verify", async (req, res) => {
+    try {
+      const { verifiedBy } = req.body;
+      if (!verifiedBy) {
+        return res.status(400).json({ error: "Verifier ID is required" });
+      }
+      const doc = await storage.verifyVehicleDocument(req.params.id, verifiedBy);
+      if (!doc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to verify document" });
+    }
+  });
+
+  app.delete("/api/vehicle-documents/:id", async (req, res) => {
+    try {
+      await storage.deleteVehicleDocument(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete document" });
     }
   });
 
