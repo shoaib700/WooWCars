@@ -8,6 +8,7 @@ import Home from "@/pages/home";
 import AdminDashboard from "@/pages/admin";
 import PricingManagement from "@/pages/pricing";
 import DriversVehiclesManagement from "@/pages/drivers-vehicles";
+import DriverPortal from "@/pages/driver-portal";
 import "@/lib/i18n"; // Initialize i18n
 import { CurrencyProvider } from "@/lib/currency-context";
 
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin/pricing" component={PricingManagement} />
       <Route path="/admin/drivers-vehicles" component={DriversVehiclesManagement} />
+      <Route path="/driver-portal" component={DriverPortal} />
       <Route component={NotFound} />
     </Switch>
   );
