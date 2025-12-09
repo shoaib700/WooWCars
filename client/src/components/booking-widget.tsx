@@ -57,9 +57,11 @@ export default function BookingWidget() {
   const [step, setStep] = useState<BookingStep>(1);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType | null>(null);
   const [bookingData, setBookingData] = useState<any>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [bookingRef, setBookingRef] = useState<string | null>(null);
   const { toast } = useToast();
   const { t } = useTranslation();
-  const { formatPrice } = useCurrency();
+  const { formatPrice, currency } = useCurrency();
 
   // Forms
   const locationForm = useForm<z.infer<typeof locationSchema>>({
@@ -87,10 +89,60 @@ export default function BookingWidget() {
     setStep(3);
   };
 
-  const onDetailsSubmit = (data: z.infer<typeof detailsSchema>) => {
+  const onDetailsSubmit = async (data: z.infer<typeof detailsSchema>) => {
     setBookingData((prev: any) => ({ ...prev, ...data }));
-    // Simulate API call
-    setTimeout(() => setStep(4), 1500);
+    setIsSubmitting(true);
+    
+    try {
+      const pickupDateTime = new Date(bookingData.date);
+      const [hours, minutes] = bookingData.time.split(':').map(Number);
+      pickupDateTime.setHours(hours, minutes, 0, 0);
+      
+      const bookingPayload = {
+        customerName: data.name,
+        customerEmail: data.email,
+        customerPhone: data.phone,
+        pickupAddress: bookingData.pickup,
+        dropoffAddress: bookingData.dropoff,
+        pickupDate: pickupDateTime.toISOString(),
+        flightNumber: bookingData.flightNumber || null,
+        vehicleType: selectedVehicle?.id || 'saloon',
+        passengers: selectedVehicle?.capacity || 4,
+        luggage: selectedVehicle?.luggage || 2,
+        price: String((selectedVehicle?.basePrice || 45) + 10),
+        currency: currency,
+        notes: data.notes || null,
+        promoCode: data.promoCode || null,
+      };
+      
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to create booking');
+      }
+      
+      const booking = await response.json();
+      setBookingRef(booking.bookingRef);
+      setStep(4);
+      
+      toast({
+        title: t("booking.success"),
+        description: `Booking reference: ${booking.bookingRef}`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Booking Failed",
+        description: error.message || "Please try again",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
   
   const copyReferral = () => {
@@ -445,8 +497,12 @@ export default function BookingWidget() {
                       )}
                     />
 
-                    <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
-                      {t("booking.confirm")}
+                    <Button 
+                      type="submit" 
+                      disabled={isSubmitting}
+                      className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base"
+                    >
+                      {isSubmitting ? "Processing..." : t("booking.confirm")}
                     </Button>
                   </form>
                 </Form>
@@ -464,6 +520,12 @@ export default function BookingWidget() {
                   <CheckCircle2 className="w-10 h-10" />
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-2">{t("booking.success")}</h3>
+                {bookingRef && (
+                  <div className="bg-white/10 rounded-lg px-4 py-2 mb-4 inline-block">
+                    <p className="text-xs text-white/60 mb-1">Your Booking Reference</p>
+                    <p className="text-lg font-mono font-bold text-primary">{bookingRef}</p>
+                  </div>
+                )}
                 <p className="text-white/60 mb-6 max-w-xs mx-auto">
                   {t("booking.success_msg", { email: bookingData.email })}
                 </p>
@@ -491,6 +553,8 @@ export default function BookingWidget() {
                   onClick={() => {
                     setStep(1);
                     setBookingData({});
+                    setBookingRef(null);
+                    setSelectedVehicle(null);
                     locationForm.reset();
                     detailsForm.reset();
                   }}

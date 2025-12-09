@@ -2,6 +2,10 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertBookingSchema, insertDriverSchema, insertContactMessageSchema } from "@shared/schema";
+import { z } from "zod";
+
+const bookingStatusSchema = z.enum(['pending', 'confirmed', 'assigned', 'in_progress', 'completed', 'cancelled']);
+const driverStatusSchema = z.enum(['available', 'busy', 'offline']);
 
 export async function registerRoutes(
   httpServer: Server,
@@ -57,11 +61,18 @@ export async function registerRoutes(
 
   app.patch("/api/bookings/:id/status", async (req, res) => {
     try {
-      const { status } = req.body;
-      if (!status) {
-        return res.status(400).json({ error: "Status is required" });
+      const parsed = bookingStatusSchema.safeParse(req.body.status);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid status", validStatuses: bookingStatusSchema.options });
       }
-      const booking = await storage.updateBookingStatus(req.params.id, status);
+      
+      let booking;
+      if (parsed.data === 'completed') {
+        booking = await storage.completeBooking(req.params.id);
+      } else {
+        booking = await storage.updateBookingStatus(req.params.id, parsed.data);
+      }
+      
       if (!booking) {
         return res.status(404).json({ error: "Booking not found" });
       }
@@ -82,7 +93,10 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Booking not found" });
       }
       res.json(booking);
-    } catch (error) {
+    } catch (error: any) {
+      if (error.message === 'Driver not available') {
+        return res.status(400).json({ error: "Driver is not available" });
+      }
       res.status(500).json({ error: "Failed to assign driver" });
     }
   });
@@ -133,11 +147,11 @@ export async function registerRoutes(
 
   app.patch("/api/drivers/:id/status", async (req, res) => {
     try {
-      const { status } = req.body;
-      if (!status) {
-        return res.status(400).json({ error: "Status is required" });
+      const parsed = driverStatusSchema.safeParse(req.body.status);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid status", validStatuses: driverStatusSchema.options });
       }
-      const driver = await storage.updateDriverStatus(req.params.id, status);
+      const driver = await storage.updateDriverStatus(req.params.id, parsed.data);
       if (!driver) {
         return res.status(404).json({ error: "Driver not found" });
       }

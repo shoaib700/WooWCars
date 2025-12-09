@@ -33,6 +33,7 @@ export interface IStorage {
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBookingStatus(id: string, status: string): Promise<Booking | undefined>;
   assignDriver(bookingId: string, driverId: string): Promise<Booking | undefined>;
+  completeBooking(id: string): Promise<Booking | undefined>;
   
   getContactMessages(): Promise<ContactMessage[]>;
   createContactMessage(message: InsertContactMessage): Promise<ContactMessage>;
@@ -114,10 +115,40 @@ export class DatabaseStorage implements IStorage {
   }
 
   async assignDriver(bookingId: string, driverId: string): Promise<Booking | undefined> {
+    const driver = await this.getDriver(driverId);
+    if (!driver || driver.status !== 'available') {
+      throw new Error('Driver not available');
+    }
+    
     const [updated] = await db.update(bookings)
       .set({ driverId, status: 'assigned', updatedAt: new Date() })
       .where(eq(bookings.id, bookingId))
       .returning();
+    
+    if (updated) {
+      await db.update(drivers)
+        .set({ status: 'busy' })
+        .where(eq(drivers.id, driverId));
+    }
+    
+    return updated;
+  }
+  
+  async completeBooking(id: string): Promise<Booking | undefined> {
+    const booking = await this.getBooking(id);
+    if (!booking) return undefined;
+    
+    const [updated] = await db.update(bookings)
+      .set({ status: 'completed', updatedAt: new Date() })
+      .where(eq(bookings.id, id))
+      .returning();
+    
+    if (updated && updated.driverId) {
+      await db.update(drivers)
+        .set({ status: 'available' })
+        .where(eq(drivers.id, updated.driverId));
+    }
+    
     return updated;
   }
 
