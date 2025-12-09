@@ -97,15 +97,44 @@ export default function Home() {
                     {currency}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="bg-black/90 border-white/10 text-white">
-                  <DropdownMenuItem onClick={() => setCurrency('GBP')}>GBP (£)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCurrency('USD')}>USD ($)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCurrency('EUR')}>EUR (€)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCurrency('SAR')}>SAR (﷼)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCurrency('CNY')}>CNY (¥)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCurrency('AUD')}>AUD (A$)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCurrency('CAD')}>CAD (C$)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCurrency('AED')}>AED (د.إ)</DropdownMenuItem>
+                <DropdownMenuContent className="bg-black/90 border-white/10 text-white max-h-80 overflow-y-auto">
+                  <DropdownMenuItem onClick={() => setCurrency('GBP')}>🇬🇧 GBP (£) British Pound</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('USD')}>🇺🇸 USD ($) US Dollar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('EUR')}>🇪🇺 EUR (€) Euro</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('AED')}>🇦🇪 AED (د.إ) UAE Dirham</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('SAR')}>🇸🇦 SAR (﷼) Saudi Riyal</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('QAR')}>🇶🇦 QAR (﷼) Qatari Riyal</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('KWD')}>🇰🇼 KWD (د.ك) Kuwaiti Dinar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('BHD')}>🇧🇭 BHD (ب.د) Bahraini Dinar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('OMR')}>🇴🇲 OMR (ر.ع) Omani Rial</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('CNY')}>🇨🇳 CNY (¥) Chinese Yuan</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('JPY')}>🇯🇵 JPY (¥) Japanese Yen</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('KRW')}>🇰🇷 KRW (₩) Korean Won</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('INR')}>🇮🇳 INR (₹) Indian Rupee</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('PKR')}>🇵🇰 PKR (₨) Pakistani Rupee</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('AUD')}>🇦🇺 AUD (A$) Australian Dollar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('NZD')}>🇳🇿 NZD (NZ$) New Zealand Dollar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('CAD')}>🇨🇦 CAD (C$) Canadian Dollar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('CHF')}>🇨🇭 CHF (Fr) Swiss Franc</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('SEK')}>🇸🇪 SEK (kr) Swedish Krona</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('NOK')}>🇳🇴 NOK (kr) Norwegian Krone</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('DKK')}>🇩🇰 DKK (kr) Danish Krone</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('PLN')}>🇵🇱 PLN (zł) Polish Zloty</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('TRY')}>🇹🇷 TRY (₺) Turkish Lira</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('RUB')}>🇷🇺 RUB (₽) Russian Ruble</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('ZAR')}>🇿🇦 ZAR (R) South African Rand</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('BRL')}>🇧🇷 BRL (R$) Brazilian Real</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('MXN')}>🇲🇽 MXN ($) Mexican Peso</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('SGD')}>🇸🇬 SGD (S$) Singapore Dollar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('HKD')}>🇭🇰 HKD (HK$) Hong Kong Dollar</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('THB')}>🇹🇭 THB (฿) Thai Baht</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('MYR')}>🇲🇾 MYR (RM) Malaysian Ringgit</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('IDR')}>🇮🇩 IDR (Rp) Indonesian Rupiah</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('PHP')}>🇵🇭 PHP (₱) Philippine Peso</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('VND')}>🇻🇳 VND (₫) Vietnamese Dong</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('EGP')}>🇪🇬 EGP (£) Egyptian Pound</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('NGN')}>🇳🇬 NGN (₦) Nigerian Naira</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('KES')}>🇰🇪 KES (KSh) Kenyan Shilling</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -117,13 +146,31 @@ export default function Home() {
                     <span className="uppercase font-medium">{i18n.language.substring(0, 2)}</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="bg-black/90 border-white/10 text-white">
+                <DropdownMenuContent className="bg-black/90 border-white/10 text-white max-h-80 overflow-y-auto">
                   <DropdownMenuItem onClick={() => changeLanguage('en')}>🇬🇧 English</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => changeLanguage('ar')}>🇸🇦 العربية (Arabic)</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => changeLanguage('fr')}>🇫🇷 Français (French)</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => changeLanguage('de')}>🇩🇪 Deutsch (German)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => changeLanguage('zh')}>🇨🇳 中文 (Chinese)</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => changeLanguage('es')}>🇪🇸 Español (Spanish)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('zh')}>🇨🇳 中文 (Chinese)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('pt')}>🇵🇹 Português (Portuguese)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('it')}>🇮🇹 Italiano (Italian)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('nl')}>🇳🇱 Nederlands (Dutch)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('ru')}>🇷🇺 Русский (Russian)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('ja')}>🇯🇵 日本語 (Japanese)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('ko')}>🇰🇷 한국어 (Korean)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('hi')}>🇮🇳 हिन्दी (Hindi)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('tr')}>🇹🇷 Türkçe (Turkish)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('pl')}>🇵🇱 Polski (Polish)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('sv')}>🇸🇪 Svenska (Swedish)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('no')}>🇳🇴 Norsk (Norwegian)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('da')}>🇩🇰 Dansk (Danish)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('fi')}>🇫🇮 Suomi (Finnish)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('el')}>🇬🇷 Ελληνικά (Greek)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('th')}>🇹🇭 ไทย (Thai)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('vi')}>🇻🇳 Tiếng Việt (Vietnamese)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('id')}>🇮🇩 Bahasa Indonesia</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('ms')}>🇲🇾 Bahasa Melayu (Malay)</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

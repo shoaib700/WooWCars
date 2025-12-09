@@ -393,11 +393,52 @@ const resources = {
 };
 
 const countryToLanguage: Record<string, string> = {
-  'SA': 'ar', 'AE': 'ar', 'QA': 'ar', 'KW': 'ar', 'BH': 'ar', 'OM': 'ar', 'EG': 'ar', 'JO': 'ar', 'LB': 'ar',
-  'FR': 'fr', 'BE': 'fr', 'CH': 'fr', 'CA': 'fr',
-  'DE': 'de', 'AT': 'de',
-  'CN': 'zh', 'TW': 'zh', 'HK': 'zh', 'SG': 'zh',
-  'ES': 'es', 'MX': 'es', 'AR': 'es', 'CO': 'es', 'CL': 'es', 'PE': 'es',
+  // Arabic speaking
+  'SA': 'ar', 'AE': 'ar', 'QA': 'ar', 'KW': 'ar', 'BH': 'ar', 'OM': 'ar', 'EG': 'ar', 'JO': 'ar', 'LB': 'ar', 'IQ': 'ar', 'SY': 'ar', 'YE': 'ar', 'LY': 'ar', 'TN': 'ar', 'DZ': 'ar', 'MA': 'ar', 'SD': 'ar', 'PS': 'ar',
+  // French speaking
+  'FR': 'fr', 'BE': 'fr', 'CH': 'fr', 'CA': 'fr', 'LU': 'fr', 'MC': 'fr', 'SN': 'fr', 'CI': 'fr', 'ML': 'fr', 'BF': 'fr', 'NE': 'fr', 'TG': 'fr', 'BJ': 'fr', 'GA': 'fr', 'CG': 'fr', 'CD': 'fr', 'CM': 'fr', 'MG': 'fr', 'HT': 'fr',
+  // German speaking
+  'DE': 'de', 'AT': 'de', 'LI': 'de',
+  // Chinese speaking
+  'CN': 'zh', 'TW': 'zh', 'HK': 'zh', 'MO': 'zh', 'SG': 'zh',
+  // Spanish speaking
+  'ES': 'es', 'MX': 'es', 'AR': 'es', 'CO': 'es', 'CL': 'es', 'PE': 'es', 'VE': 'es', 'EC': 'es', 'BO': 'es', 'PY': 'es', 'UY': 'es', 'CR': 'es', 'PA': 'es', 'DO': 'es', 'GT': 'es', 'HN': 'es', 'SV': 'es', 'NI': 'es', 'CU': 'es', 'PR': 'es',
+  // Portuguese speaking
+  'PT': 'pt', 'BR': 'pt', 'AO': 'pt', 'MZ': 'pt',
+  // Italian speaking
+  'IT': 'it', 'SM': 'it', 'VA': 'it',
+  // Dutch speaking
+  'NL': 'nl', 'SR': 'nl',
+  // Russian speaking
+  'RU': 'ru', 'BY': 'ru', 'KZ': 'ru', 'KG': 'ru', 'TJ': 'ru',
+  // Japanese
+  'JP': 'ja',
+  // Korean
+  'KR': 'ko',
+  // Hindi
+  'IN': 'hi',
+  // Turkish
+  'TR': 'tr',
+  // Polish
+  'PL': 'pl',
+  // Swedish
+  'SE': 'sv',
+  // Norwegian
+  'NO': 'no',
+  // Danish
+  'DK': 'da',
+  // Finnish
+  'FI': 'fi',
+  // Greek
+  'GR': 'el', 'CY': 'el',
+  // Thai
+  'TH': 'th',
+  // Vietnamese
+  'VN': 'vi',
+  // Indonesian/Malay
+  'ID': 'id', 'MY': 'ms',
+  // English speaking (default to en)
+  'GB': 'en', 'US': 'en', 'AU': 'en', 'NZ': 'en', 'IE': 'en', 'ZA': 'en', 'NG': 'en', 'GH': 'en', 'KE': 'en', 'PH': 'en', 'PK': 'en',
 };
 
 i18n
