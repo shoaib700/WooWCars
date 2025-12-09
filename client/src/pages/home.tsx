@@ -24,12 +24,29 @@ import towerBridgeImg from '@assets/stock_images/tower_bridge_london__d1f421a2.j
 import bigBenImg from '@assets/stock_images/big_ben_and_westmins_c46f9e8d.jpg';
 import buckinghamImg from '@assets/stock_images/buckingham_palace_lo_c8826afc.jpg';
 
+// Tour destination images
+import oxfordImg from '@assets/stock_images/oxford_university_hi_fc13f9eb.jpg';
+import cambridgeImg from '@assets/stock_images/cambridge_university_a74c9662.jpg';
+import bathImg from '@assets/stock_images/bath_roman_baths_eng_eacb3417.jpg';
+import brightonImg from '@assets/stock_images/brighton_beach_pier__6155705b.jpg';
+import stonehengeImg from '@assets/stock_images/stonehenge_ancient_m_f440724f.jpg';
+import cotswoldsImg from '@assets/stock_images/cotswolds_english_co_8dbc2eea.jpg';
+
 const vehicleImages: Record<string, string> = {
   saloon: saloonImg,
   estate: estateImg,
   executive: executiveImg,
   mpv: mpvImg,
   minibus: minibusImg
+};
+
+const tourImages: Record<string, string> = {
+  oxford: oxfordImg,
+  cambridge: cambridgeImg,
+  bath: bathImg,
+  brighton: brightonImg,
+  stonehenge: stonehengeImg,
+  cotswolds: cotswoldsImg
 };
 
 const ATTRACTIONS = [
@@ -292,7 +309,7 @@ export default function Home() {
                  <div className="h-48 overflow-hidden relative">
                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent z-10" />
                    <img 
-                     src={pkg.image} 
+                     src={tourImages[pkg.id] || pkg.image} 
                      alt={pkg.destination} 
                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                    />
