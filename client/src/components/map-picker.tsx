@@ -3,12 +3,10 @@ import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { MapPin } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { MapPin, Check, X } from 'lucide-react';
 
-// Fix Leaflet marker icon issue in React
-// @ts-ignore
-delete L.Icon.Default.prototype._getIconUrl;
+delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
@@ -74,15 +72,18 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] p-0 bg-zinc-900 border-zinc-800 text-white overflow-hidden">
-        <DialogHeader className="p-4 bg-black/50 backdrop-blur-sm z-10 absolute top-0 w-full border-b border-white/10">
+      <DialogContent className="sm:max-w-[600px] max-w-[95vw] p-0 bg-zinc-900 border-zinc-800 text-white overflow-hidden flex flex-col">
+        <DialogHeader className="p-4 border-b border-white/10 shrink-0">
           <DialogTitle className="flex items-center gap-2 text-white">
             <MapPin className="w-5 h-5 text-primary" />
             Pin Location on Map
           </DialogTitle>
+          <DialogDescription className="text-white/60 text-sm">
+            Click on the map to select a location
+          </DialogDescription>
         </DialogHeader>
         
-        <div className="h-[400px] w-full relative">
+        <div className="h-[350px] w-full relative flex-1">
           {loading && (
             <div className="absolute inset-0 bg-black/50 z-[500] flex items-center justify-center">
               <div className="text-white text-sm">Finding location...</div>
@@ -94,38 +95,49 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
             zoom={15} 
             scrollWheelZoom={true}
             className="w-full h-full"
+            style={{ zIndex: 1 }}
           >
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              className="dark-map-tiles"
             />
             <LocationMarker position={position} setPosition={setPosition} />
           </MapContainer>
           
-          {/* Instructions Overlay */}
           {!position && (
-            <div className="absolute bottom-20 left-1/2 transform -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-xs text-white z-[400] pointer-events-none border border-white/10">
+            <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-xs text-white z-[400] pointer-events-none border border-white/10">
               Tap anywhere on the map to place a pin
             </div>
           )}
         </div>
 
-        <DialogFooter className="p-4 bg-black z-10 border-t border-white/10">
-          <div className="flex justify-between w-full items-center">
-            <div className="text-xs text-white/50">
-              {position ? `${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : "No location selected"}
+        <div className="p-4 bg-zinc-950 border-t border-white/10 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:justify-between gap-3 items-center">
+            <div className="text-xs text-white/50 order-2 sm:order-1">
+              {position ? `📍 ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : "No location selected"}
             </div>
-            <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => onOpenChange(false)} className="text-white hover:text-white hover:bg-white/10">
+            <div className="flex gap-2 w-full sm:w-auto order-1 sm:order-2">
+              <Button 
+                variant="outline" 
+                onClick={() => onOpenChange(false)} 
+                className="flex-1 sm:flex-none border-white/20 text-white hover:bg-white/10"
+                data-testid="button-cancel-map"
+              >
+                <X className="w-4 h-4 mr-1" />
                 Cancel
               </Button>
-              <Button onClick={handleConfirm} disabled={!position} className="bg-primary text-black hover:bg-primary/90">
-                Confirm Location
+              <Button 
+                onClick={handleConfirm} 
+                disabled={!position} 
+                className="flex-1 sm:flex-none bg-primary text-black hover:bg-primary/90 disabled:opacity-50"
+                data-testid="button-confirm-location"
+              >
+                <Check className="w-4 h-4 mr-1" />
+                Confirm
               </Button>
             </div>
           </div>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );
