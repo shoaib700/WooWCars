@@ -72,18 +72,18 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] max-w-[95vw] p-0 bg-zinc-900 border-zinc-800 text-white overflow-hidden flex flex-col">
-        <DialogHeader className="p-4 border-b border-white/10 shrink-0">
+      <DialogContent className="sm:max-w-[500px] max-w-[95vw] bg-zinc-900 border-zinc-800 text-white">
+        <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-white">
             <MapPin className="w-5 h-5 text-primary" />
             Pin Location on Map
           </DialogTitle>
-          <DialogDescription className="text-white/60 text-sm">
+          <DialogDescription className="text-white/60">
             Click on the map to select a location
           </DialogDescription>
         </DialogHeader>
         
-        <div className="w-full relative" style={{ height: '350px' }}>
+        <div className="w-full relative rounded-lg overflow-hidden" style={{ height: '300px' }}>
           {loading && (
             <div className="absolute inset-0 bg-black/50 z-[500] flex items-center justify-center">
               <div className="text-white text-sm">Finding location...</div>
@@ -94,10 +94,10 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
             center={mapCenter} 
             zoom={15} 
             scrollWheelZoom={true}
-            style={{ width: '100%', height: '100%', zIndex: 1 }}
+            style={{ width: '100%', height: '100%' }}
           >
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              attribution='&copy; OpenStreetMap'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <LocationMarker position={position} setPosition={setPosition} />
@@ -105,37 +105,34 @@ export function MapPicker({ open, onOpenChange, onSelectLocation, initialLat = 5
           
           {!position && (
             <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-xs text-white z-[400] pointer-events-none border border-white/10">
-              Tap anywhere on the map to place a pin
+              Tap anywhere to place a pin
             </div>
           )}
         </div>
 
-        <div className="p-4 bg-zinc-950 border-t border-white/10 shrink-0">
-          <div className="flex flex-col sm:flex-row sm:justify-between gap-3 items-center">
-            <div className="text-xs text-white/50 order-2 sm:order-1">
-              {position ? `📍 ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : "No location selected"}
-            </div>
-            <div className="flex gap-2 w-full sm:w-auto order-1 sm:order-2">
-              <Button 
-                variant="outline" 
-                onClick={() => onOpenChange(false)} 
-                className="flex-1 sm:flex-none border-white/20 text-white hover:bg-white/10"
-                data-testid="button-cancel-map"
-              >
-                <X className="w-4 h-4 mr-1" />
-                Cancel
-              </Button>
-              <Button 
-                onClick={handleConfirm} 
-                disabled={!position} 
-                className="flex-1 sm:flex-none bg-primary text-black hover:bg-primary/90 disabled:opacity-50"
-                data-testid="button-confirm-location"
-              >
-                <Check className="w-4 h-4 mr-1" />
-                Confirm
-              </Button>
-            </div>
-          </div>
+        <div className="text-xs text-white/50 text-center">
+          {position ? `Selected: ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : "No location selected"}
+        </div>
+
+        <div className="flex gap-3 pt-2">
+          <Button 
+            variant="outline" 
+            onClick={() => onOpenChange(false)} 
+            className="flex-1 border-white/20 text-white hover:bg-white/10"
+            data-testid="button-cancel-map"
+          >
+            <X className="w-4 h-4 mr-2" />
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleConfirm} 
+            disabled={!position} 
+            className="flex-1 bg-primary text-black hover:bg-primary/90 disabled:opacity-50"
+            data-testid="button-confirm-location"
+          >
+            <Check className="w-4 h-4 mr-2" />
+            Confirm
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
