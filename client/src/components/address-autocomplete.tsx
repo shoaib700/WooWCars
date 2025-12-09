@@ -67,6 +67,10 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
 
     const isPostcodePattern = /^[a-zA-Z]{1,2}[0-9]/.test(query);
     
+    const houseNumberMatch = query.match(/^(\d+[a-zA-Z]?)\s+(.+)/);
+    const houseNumber = houseNumberMatch ? houseNumberMatch[1] : null;
+    const streetQuery = houseNumberMatch ? houseNumberMatch[2] : query;
+    
     const now = Date.now();
     if (now - lastFetchTime.current < 1000) {
       setSuggestions(filteredPresets.slice(0, 8));
@@ -90,7 +94,7 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
       }
 
       const addressResponse = await fetch(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&countrycodes=gb&format=jsonv2&addressdetails=1&limit=5`,
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(streetQuery)}&countrycodes=gb&format=jsonv2&addressdetails=1&limit=5`,
         {
           headers: {
             'Accept': 'application/json',
@@ -101,8 +105,11 @@ export function AddressAutocomplete({ value, onChange, placeholder, icon }: Addr
       
       if (Array.isArray(addressData)) {
         addressData.forEach((place: any) => {
-          const displayName = place.display_name;
+          let displayName = place.display_name;
           if (displayName && !results.some(r => r.label === displayName)) {
+            if (houseNumber && !displayName.match(/^\d/)) {
+              displayName = `${houseNumber} ${displayName}`;
+            }
             results.push({ label: displayName, type: "address" });
           }
         });
