@@ -4,12 +4,40 @@ import heroImage from '@assets/generated_images/dark_cinematic_city_street_at_ni
 import { ShieldCheck, Clock, Award, Star, Phone, Mail, MapPin, Plane, Car, UserCheck, Search, Globe, ChevronRight, Luggage, Map, Calculator, Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SEO } from "@/components/seo";
-import { POPULAR_PACKAGES, AIRPORTS } from "@/lib/mock-data";
+import { POPULAR_PACKAGES, AIRPORTS, VEHICLES } from "@/lib/mock-data";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { useCurrency, Currency } from "@/lib/currency-context";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+
+// Vehicle Images
+import saloonImg from '@assets/generated_images/modern_white_saloon_car_side_profile_studio_shot.png';
+import estateImg from '@assets/generated_images/modern_estate_car_side_profile_studio_shot.png';
+import executiveImg from '@assets/generated_images/luxury_executive_black_car_side_profile_studio_shot.png';
+import mpvImg from '@assets/generated_images/silver_mpv_6_seater_side_profile_studio_shot.png';
+import minibusImg from '@assets/generated_images/black_8_seater_minibus_side_profile_studio_shot.png';
+
+// Import attraction images
+import londonEyeImg from '@assets/stock_images/London_Eye_iconic_view.jpg';
+import towerBridgeImg from '@assets/stock_images/Tower_Bridge_London_sunny_day.jpg';
+import bigBenImg from '@assets/stock_images/Big_Ben_and_Westminster_Bridge.jpg';
+import buckinghamImg from '@assets/stock_images/Buckingham_Palace_London.jpg';
+
+const vehicleImages: Record<string, string> = {
+  saloon: saloonImg,
+  estate: estateImg,
+  executive: executiveImg,
+  mpv: mpvImg,
+  minibus: minibusImg
+};
+
+const ATTRACTIONS = [
+  { name: "London Eye", image: londonEyeImg },
+  { name: "Tower Bridge", image: towerBridgeImg },
+  { name: "Big Ben", image: bigBenImg },
+  { name: "Buckingham Palace", image: buckinghamImg },
+];
 
 export default function Home() {
   const [calculatorOpen, setCalculatorOpen] = useState(false);
@@ -57,6 +85,10 @@ export default function Home() {
                   <DropdownMenuItem onClick={() => setCurrency('USD')}>USD ($)</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setCurrency('EUR')}>EUR (€)</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setCurrency('SAR')}>SAR (﷼)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('CNY')}>CNY (¥)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('AUD')}>AUD (A$)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('CAD')}>CAD (C$)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCurrency('AED')}>AED (د.إ)</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -69,7 +101,11 @@ export default function Home() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="bg-black/90 border-white/10 text-white">
                   <DropdownMenuItem onClick={() => changeLanguage('en')}>English</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => changeLanguage('ar')}>العربية</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('ar')}>العربية (Arabic)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('fr')}>Français (French)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('de')}>Deutsch (German)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('zh')}>中文 (Chinese)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => changeLanguage('es')}>Español (Spanish)</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -135,8 +171,28 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Top London Attractions (NEW) */}
+      <section className="py-12 bg-black border-y border-white/5">
+        <div className="container mx-auto px-4">
+           <div className="text-center mb-10">
+             <h2 className="text-2xl font-heading font-bold text-white mb-2">{t('attractions.title')}</h2>
+             <p className="text-white/50">{t('attractions.desc')}</p>
+           </div>
+           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+             {ATTRACTIONS.map((attr, i) => (
+               <div key={i} className="group relative rounded-xl overflow-hidden aspect-[4/3]">
+                 <img src={attr.image} alt={attr.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex items-end p-4">
+                   <span className="text-white font-bold text-sm">{attr.name}</span>
+                 </div>
+               </div>
+             ))}
+           </div>
+        </div>
+      </section>
+
       {/* Airport Coverage Section */}
-      <section id="airports" className="py-24 bg-white/5 border-y border-white/5 relative">
+      <section id="airports" className="py-24 bg-white/5 border-b border-white/5 relative">
         <div className="container mx-auto px-4">
           <div className="text-center mb-16 space-y-4">
             <h2 className="text-3xl md:text-4xl font-heading font-bold text-white">{t('airports.title')}</h2>
@@ -151,6 +207,32 @@ export default function Home() {
                 <Plane className="w-8 h-8 text-white/40 group-hover:text-primary mb-3 transition-colors" />
                 <h3 className="font-bold text-white text-sm">{airport.name}</h3>
                 <span className="text-xs text-white/40 mt-1">{airport.code}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Fleet Preview (NEW) */}
+      <section id="fleet" className="py-24 bg-background border-b border-white/5">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-16 space-y-4">
+            <h2 className="text-3xl md:text-4xl font-heading font-bold text-white">{t('fleet.title')}</h2>
+            <p className="text-white/50 max-w-2xl mx-auto">{t('fleet.desc')}</p>
+          </div>
+          
+          <div className="grid md:grid-cols-3 gap-6">
+            {VEHICLES.slice(0, 3).map((vehicle) => (
+              <div key={vehicle.id} className="bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-primary/50 transition-colors">
+                <div className="h-40 mb-4 bg-black/20 rounded-xl flex items-center justify-center p-4">
+                  <img src={vehicleImages[vehicle.image]} alt={vehicle.name} className="w-full h-full object-contain" />
+                </div>
+                <h3 className="text-xl font-bold text-white mb-1">{vehicle.name}</h3>
+                <p className="text-white/50 text-sm mb-4">{vehicle.description}</p>
+                <div className="flex items-center gap-4 text-sm text-white/60">
+                  <span className="flex items-center gap-1"><Users className="w-4 h-4 text-primary" /> {vehicle.capacity}</span>
+                  <span className="flex items-center gap-1"><Luggage className="w-4 h-4 text-primary" /> {vehicle.luggage}</span>
+                </div>
               </div>
             ))}
           </div>

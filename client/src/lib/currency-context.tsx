@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 
-export type Currency = 'GBP' | 'USD' | 'EUR' | 'SAR';
+export type Currency = 'GBP' | 'USD' | 'EUR' | 'SAR' | 'CNY' | 'AUD' | 'CAD' | 'AED';
 
 interface CurrencyContextType {
   currency: Currency;
@@ -16,6 +16,10 @@ const RATES: Record<Currency, number> = {
   USD: 1.27,
   EUR: 1.17,
   SAR: 4.76,
+  CNY: 9.12,
+  AUD: 1.92,
+  CAD: 1.71,
+  AED: 4.66
 };
 
 const SYMBOLS: Record<Currency, string> = {
@@ -23,6 +27,10 @@ const SYMBOLS: Record<Currency, string> = {
   USD: '$',
   EUR: '€',
   SAR: '﷼',
+  CNY: '¥',
+  AUD: 'A$',
+  CAD: 'C$',
+  AED: 'د.إ'
 };
 
 export function CurrencyProvider({ children }: { children: ReactNode }) {
@@ -34,13 +42,17 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     if (tz.includes('America')) setCurrency('USD');
     else if (tz.includes('Riyadh') || tz.includes('Saudi')) setCurrency('SAR');
     else if (tz.includes('Europe') && !tz.includes('London')) setCurrency('EUR');
+    else if (tz.includes('Shanghai') || tz.includes('China')) setCurrency('CNY');
+    else if (tz.includes('Sydney') || tz.includes('Australia')) setCurrency('AUD');
+    else if (tz.includes('Dubai') || tz.includes('UAE')) setCurrency('AED');
   }, []);
 
   const formatPrice = (amountInGBP: number) => {
     const rate = RATES[currency];
     const converted = amountInGBP * rate;
-    // For SAR, usually no decimals for taxi fares, for others 2 decimals
-    const digits = currency === 'SAR' ? 0 : 2;
+    // For SAR, AED, CNY usually no decimals or limited decimals for taxi fares
+    const noDecimalCurrencies: Currency[] = ['SAR', 'AED', 'CNY', 'JPY' as Currency];
+    const digits = noDecimalCurrencies.includes(currency) ? 0 : 2;
     return `${SYMBOLS[currency]}${converted.toFixed(digits)}`;
   };
 
