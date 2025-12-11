@@ -9,6 +9,7 @@ import {
   driverDocumentTypeSchema, vehicleDocumentTypeSchema, documentStatusSchema
 } from "@shared/schema";
 import { z } from "zod";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
 const bookingStatusSchema = z.enum(['pending', 'confirmed', 'assigned', 'in_progress', 'completed', 'cancelled']);
 const driverStatusSchema = z.enum(['available', 'busy', 'offline']);
@@ -159,6 +160,130 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to update booking:", error);
       res.status(500).json({ error: "Failed to update booking" });
+    }
+  });
+
+  // Stripe Payment API
+  app.get("/api/stripe/config", async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Failed to get Stripe config:", error);
+      res.status(500).json({ error: "Failed to get Stripe configuration" });
+    }
+  });
+
+  app.post("/api/checkout/create-session", async (req, res) => {
+    try {
+      const { bookingId, amount, customerEmail, customerName, description } = req.body;
+      
+      if (!bookingId || !amount) {
+        return res.status(400).json({ error: "Booking ID and amount are required" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [{
+          price_data: {
+            currency: 'gbp',
+            product_data: {
+              name: description || 'London Transfer Booking',
+              description: `Booking Reference: ${bookingId}`,
+            },
+            unit_amount: Math.round(amount * 100),
+          },
+          quantity: 1,
+        }],
+        mode: 'payment',
+        customer_email: customerEmail,
+        metadata: {
+          bookingId,
+          customerName,
+        },
+        success_url: `${baseUrl}/payment-success?session_id={CHECKOUT_SESSION_ID}&booking=${bookingId}`,
+        cancel_url: `${baseUrl}/payment-cancelled?booking=${bookingId}`,
+      });
+
+      res.json({ url: session.url, sessionId: session.id });
+    } catch (error: any) {
+      console.error("Failed to create checkout session:", error);
+      res.status(500).json({ error: "Failed to create payment session" });
+    }
+  });
+
+  app.post("/api/checkout/create-payment-link", requireAdmin, async (req, res) => {
+    try {
+      const { bookingId, amount, customerEmail, customerName, description } = req.body;
+      
+      if (!bookingId || !amount) {
+        return res.status(400).json({ error: "Booking ID and amount are required" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+
+      const product = await stripe.products.create({
+        name: description || 'London Transfer Booking',
+        metadata: { bookingId, customerName },
+      });
+
+      const price = await stripe.prices.create({
+        product: product.id,
+        unit_amount: Math.round(amount * 100),
+        currency: 'gbp',
+      });
+
+      const paymentLink = await stripe.paymentLinks.create({
+        line_items: [{ price: price.id, quantity: 1 }],
+        metadata: { bookingId, customerName },
+        after_completion: {
+          type: 'redirect',
+          redirect: { url: `${baseUrl}/payment-success?booking=${bookingId}` },
+        },
+      });
+
+      if (bookingId) {
+        await storage.updateBooking(bookingId, { 
+          paymentLink: paymentLink.url,
+          paymentStatus: 'pending' 
+        } as any);
+      }
+
+      res.json({ 
+        url: paymentLink.url, 
+        paymentLinkId: paymentLink.id,
+        message: customerEmail ? `Payment link ready to send to ${customerEmail}` : 'Payment link created'
+      });
+    } catch (error: any) {
+      console.error("Failed to create payment link:", error);
+      res.status(500).json({ error: "Failed to create payment link" });
+    }
+  });
+
+  app.get("/api/checkout/session/:sessionId", async (req, res) => {
+    try {
+      const stripe = await getUncachableStripeClient();
+      const session = await stripe.checkout.sessions.retrieve(req.params.sessionId);
+      
+      if (session.payment_status === 'paid' && session.metadata?.bookingId) {
+        await storage.updateBooking(session.metadata.bookingId, { 
+          paymentStatus: 'paid',
+          status: 'confirmed'
+        } as any);
+      }
+      
+      res.json({ 
+        paymentStatus: session.payment_status,
+        bookingId: session.metadata?.bookingId,
+        customerEmail: session.customer_details?.email,
+      });
+    } catch (error: any) {
+      console.error("Failed to get session:", error);
+      res.status(500).json({ error: "Failed to retrieve payment session" });
     }
   });
 
