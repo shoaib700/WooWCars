@@ -8,8 +8,9 @@ import {
   Car, Users, Clock, MapPin, Phone, Mail, Plane, 
   CheckCircle2, XCircle, RefreshCw,
   Search, UserPlus, Truck, PoundSterling, Tag, Plus, Trash2,
-  FileText, Check, X, AlertTriangle, Shield
+  FileText, Check, X, AlertTriangle, Shield, LogOut
 } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -827,6 +828,18 @@ export default function AdminDashboard() {
                 data-testid="button-back-to-site"
               >
                 Back to Site
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={async () => {
+                  await apiRequest("POST", "/api/admin/logout", {});
+                  window.location.href = "/admin/login";
+                }}
+                className="border-red-500/30 text-red-400 hover:bg-red-500/10"
+                data-testid="button-logout"
+              >
+                <LogOut className="w-4 h-4 mr-2" /> Logout
               </Button>
             </div>
           </div>

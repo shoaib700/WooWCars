@@ -18,8 +18,50 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
-  // Bookings API
-  app.get("/api/bookings", async (req, res) => {
+  // Admin Authentication
+  const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+  
+  if (!ADMIN_PASSWORD) {
+    console.warn("WARNING: ADMIN_PASSWORD environment variable not set. Admin login will be unavailable.");
+  }
+  
+  app.post("/api/admin/login", (req, res) => {
+    if (!ADMIN_PASSWORD) {
+      return res.status(503).json({ error: "Admin login not configured" });
+    }
+    const { password } = req.body;
+    if (password === ADMIN_PASSWORD) {
+      req.session.isAdmin = true;
+      res.json({ success: true });
+    } else {
+      res.status(401).json({ error: "Invalid password" });
+    }
+  });
+  
+  app.post("/api/admin/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ error: "Failed to logout" });
+      }
+      res.json({ success: true });
+    });
+  });
+  
+  app.get("/api/admin/check", (req, res) => {
+    res.json({ isAdmin: req.session.isAdmin === true });
+  });
+  
+  // Admin authentication middleware - protects admin-only API routes
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if (req.session?.isAdmin === true) {
+      next();
+    } else {
+      res.status(401).json({ error: "Unauthorized - admin login required" });
+    }
+  };
+  
+  // Bookings API (GET all requires admin, POST is public for customers)
+  app.get("/api/bookings", requireAdmin, async (req, res) => {
     try {
       const bookings = await storage.getBookings();
       res.json(bookings);
@@ -28,7 +70,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/bookings/:id", async (req, res) => {
+  app.get("/api/bookings/:id", requireAdmin, async (req, res) => {
     try {
       const booking = await storage.getBooking(req.params.id);
       if (!booking) {
@@ -65,7 +107,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/bookings/:id/status", async (req, res) => {
+  app.patch("/api/bookings/:id/status", requireAdmin, async (req, res) => {
     try {
       const parsed = bookingStatusSchema.safeParse(req.body.status);
       if (!parsed.success) {
@@ -88,7 +130,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/bookings/:id/assign", async (req, res) => {
+  app.patch("/api/bookings/:id/assign", requireAdmin, async (req, res) => {
     try {
       const { driverId } = req.body;
       if (!driverId) {
@@ -107,8 +149,8 @@ export async function registerRoutes(
     }
   });
 
-  // Drivers API
-  app.get("/api/drivers", async (req, res) => {
+  // Drivers API (all admin-only)
+  app.get("/api/drivers", requireAdmin, async (req, res) => {
     try {
       const drivers = await storage.getDrivers();
       res.json(drivers);
@@ -117,7 +159,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/drivers/available", async (req, res) => {
+  app.get("/api/drivers/available", requireAdmin, async (req, res) => {
     try {
       const drivers = await storage.getAvailableDrivers();
       res.json(drivers);
@@ -126,7 +168,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/drivers/:id", async (req, res) => {
+  app.get("/api/drivers/:id", requireAdmin, async (req, res) => {
     try {
       const driver = await storage.getDriver(req.params.id);
       if (!driver) {
@@ -138,7 +180,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/drivers", async (req, res) => {
+  app.post("/api/drivers", requireAdmin, async (req, res) => {
     try {
       const parsed = insertDriverSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -151,7 +193,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/drivers/:id/status", async (req, res) => {
+  app.patch("/api/drivers/:id/status", requireAdmin, async (req, res) => {
     try {
       const parsed = driverStatusSchema.safeParse(req.body.status);
       if (!parsed.success) {
@@ -167,8 +209,8 @@ export async function registerRoutes(
     }
   });
 
-  // Contact Messages API
-  app.get("/api/contact", async (req, res) => {
+  // Contact Messages API (GET/PATCH admin-only, POST public for customers)
+  app.get("/api/contact", requireAdmin, async (req, res) => {
     try {
       const messages = await storage.getContactMessages();
       res.json(messages);
@@ -190,7 +232,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/contact/:id/status", async (req, res) => {
+  app.patch("/api/contact/:id/status", requireAdmin, async (req, res) => {
     try {
       const { status } = req.body;
       if (!status) {
@@ -206,8 +248,8 @@ export async function registerRoutes(
     }
   });
 
-  // Mileage Rates API
-  app.get("/api/mileage-rates", async (req, res) => {
+  // Mileage Rates API (all admin-only)
+  app.get("/api/mileage-rates", requireAdmin, async (req, res) => {
     try {
       const rates = await storage.getMileageRates();
       res.json(rates);
@@ -216,7 +258,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/mileage-rates", async (req, res) => {
+  app.post("/api/mileage-rates", requireAdmin, async (req, res) => {
     try {
       const parsed = insertMileageRateSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -229,7 +271,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/mileage-rates/:id", async (req, res) => {
+  app.patch("/api/mileage-rates/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertMileageRateSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -245,7 +287,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/mileage-rates/:id", async (req, res) => {
+  app.delete("/api/mileage-rates/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deleteMileageRate(req.params.id);
       res.status(204).send();
@@ -255,7 +297,7 @@ export async function registerRoutes(
   });
 
   // Postcode Zones API
-  app.get("/api/postcode-zones", async (req, res) => {
+  app.get("/api/postcode-zones", requireAdmin, async (req, res) => {
     try {
       const zones = await storage.getPostcodeZones();
       res.json(zones);
@@ -264,7 +306,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/postcode-zones", async (req, res) => {
+  app.post("/api/postcode-zones", requireAdmin, async (req, res) => {
     try {
       const parsed = insertPostcodeZoneSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -277,7 +319,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/postcode-zones/:id", async (req, res) => {
+  app.patch("/api/postcode-zones/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertPostcodeZoneSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -293,7 +335,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/postcode-zones/:id", async (req, res) => {
+  app.delete("/api/postcode-zones/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deletePostcodeZone(req.params.id);
       res.status(204).send();
@@ -303,7 +345,7 @@ export async function registerRoutes(
   });
 
   // Postcode Prices API
-  app.get("/api/postcode-prices", async (req, res) => {
+  app.get("/api/postcode-prices", requireAdmin, async (req, res) => {
     try {
       const prices = await storage.getPostcodePrices();
       res.json(prices);
@@ -312,7 +354,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/postcode-prices", async (req, res) => {
+  app.post("/api/postcode-prices", requireAdmin, async (req, res) => {
     try {
       const parsed = insertPostcodePriceSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -325,7 +367,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/postcode-prices/:id", async (req, res) => {
+  app.patch("/api/postcode-prices/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertPostcodePriceSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -341,7 +383,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/postcode-prices/:id", async (req, res) => {
+  app.delete("/api/postcode-prices/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deletePostcodePrice(req.params.id);
       res.status(204).send();
@@ -351,7 +393,7 @@ export async function registerRoutes(
   });
 
   // Vehicle Types API
-  app.get("/api/vehicle-types", async (req, res) => {
+  app.get("/api/vehicle-types", requireAdmin, async (req, res) => {
     try {
       const types = await storage.getVehicleTypes();
       res.json(types);
@@ -360,7 +402,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/vehicle-types", async (req, res) => {
+  app.post("/api/vehicle-types", requireAdmin, async (req, res) => {
     try {
       const parsed = insertVehicleTypeSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -373,7 +415,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/vehicle-types/:id", async (req, res) => {
+  app.patch("/api/vehicle-types/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertVehicleTypeSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -389,7 +431,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/vehicle-types/:id", async (req, res) => {
+  app.delete("/api/vehicle-types/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deleteVehicleType(req.params.id);
       res.status(204).send();
@@ -399,7 +441,7 @@ export async function registerRoutes(
   });
 
   // Promotions API
-  app.get("/api/promotions", async (req, res) => {
+  app.get("/api/promotions", requireAdmin, async (req, res) => {
     try {
       const promos = await storage.getPromotions();
       res.json(promos);
@@ -408,7 +450,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/promotions/code/:code", async (req, res) => {
+  app.get("/api/promotions/code/:code", requireAdmin, async (req, res) => {
     try {
       const promo = await storage.getPromotionByCode(req.params.code);
       if (!promo) {
@@ -420,7 +462,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/promotions", async (req, res) => {
+  app.post("/api/promotions", requireAdmin, async (req, res) => {
     try {
       const parsed = insertPromotionSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -433,7 +475,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/promotions/:id", async (req, res) => {
+  app.patch("/api/promotions/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertPromotionSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -449,7 +491,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/promotions/:id", async (req, res) => {
+  app.delete("/api/promotions/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deletePromotion(req.params.id);
       res.status(204).send();
@@ -459,7 +501,7 @@ export async function registerRoutes(
   });
 
   // Vehicles API
-  app.get("/api/vehicles", async (req, res) => {
+  app.get("/api/vehicles", requireAdmin, async (req, res) => {
     try {
       const vehicles = await storage.getVehicles();
       res.json(vehicles);
@@ -468,7 +510,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/vehicles/:id", async (req, res) => {
+  app.get("/api/vehicles/:id", requireAdmin, async (req, res) => {
     try {
       const vehicle = await storage.getVehicle(req.params.id);
       if (!vehicle) {
@@ -480,7 +522,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/vehicles/driver/:driverId", async (req, res) => {
+  app.get("/api/vehicles/driver/:driverId", requireAdmin, async (req, res) => {
     try {
       const vehicles = await storage.getVehiclesByDriver(req.params.driverId);
       res.json(vehicles);
@@ -489,7 +531,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/vehicles", async (req, res) => {
+  app.post("/api/vehicles", requireAdmin, async (req, res) => {
     try {
       const parsed = insertVehicleSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -502,7 +544,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/vehicles/:id", async (req, res) => {
+  app.patch("/api/vehicles/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertVehicleSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -518,7 +560,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/vehicles/:id", async (req, res) => {
+  app.delete("/api/vehicles/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deleteVehicle(req.params.id);
       res.status(204).send();
@@ -528,7 +570,7 @@ export async function registerRoutes(
   });
 
   // Driver Documents API
-  app.get("/api/driver-documents", async (req, res) => {
+  app.get("/api/driver-documents", requireAdmin, async (req, res) => {
     try {
       const docs = await storage.getDriverDocuments();
       res.json(docs);
@@ -537,7 +579,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/driver-documents/:id", async (req, res) => {
+  app.get("/api/driver-documents/:id", requireAdmin, async (req, res) => {
     try {
       const doc = await storage.getDriverDocument(req.params.id);
       if (!doc) {
@@ -549,7 +591,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/driver-documents/driver/:driverId", async (req, res) => {
+  app.get("/api/driver-documents/driver/:driverId", requireAdmin, async (req, res) => {
     try {
       const docs = await storage.getDriverDocumentsByDriver(req.params.driverId);
       res.json(docs);
@@ -558,7 +600,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/driver-documents", async (req, res) => {
+  app.post("/api/driver-documents", requireAdmin, async (req, res) => {
     try {
       const parsed = insertDriverDocumentSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -581,7 +623,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/driver-documents/:id", async (req, res) => {
+  app.patch("/api/driver-documents/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertDriverDocumentSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -609,7 +651,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/driver-documents/:id/verify", async (req, res) => {
+  app.patch("/api/driver-documents/:id/verify", requireAdmin, async (req, res) => {
     try {
       const { verifiedBy } = req.body;
       if (!verifiedBy) {
@@ -625,7 +667,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/driver-documents/:id", async (req, res) => {
+  app.delete("/api/driver-documents/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deleteDriverDocument(req.params.id);
       res.status(204).send();
@@ -635,7 +677,7 @@ export async function registerRoutes(
   });
 
   // Vehicle Documents API
-  app.get("/api/vehicle-documents", async (req, res) => {
+  app.get("/api/vehicle-documents", requireAdmin, async (req, res) => {
     try {
       const docs = await storage.getVehicleDocuments();
       res.json(docs);
@@ -644,7 +686,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/vehicle-documents/:id", async (req, res) => {
+  app.get("/api/vehicle-documents/:id", requireAdmin, async (req, res) => {
     try {
       const doc = await storage.getVehicleDocument(req.params.id);
       if (!doc) {
@@ -656,7 +698,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/vehicle-documents/vehicle/:vehicleId", async (req, res) => {
+  app.get("/api/vehicle-documents/vehicle/:vehicleId", requireAdmin, async (req, res) => {
     try {
       const docs = await storage.getVehicleDocumentsByVehicle(req.params.vehicleId);
       res.json(docs);
@@ -665,7 +707,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/vehicle-documents", async (req, res) => {
+  app.post("/api/vehicle-documents", requireAdmin, async (req, res) => {
     try {
       const parsed = insertVehicleDocumentSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -688,7 +730,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/vehicle-documents/:id", async (req, res) => {
+  app.patch("/api/vehicle-documents/:id", requireAdmin, async (req, res) => {
     try {
       const parsed = insertVehicleDocumentSchema.partial().safeParse(req.body);
       if (!parsed.success) {
@@ -716,7 +758,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/vehicle-documents/:id/verify", async (req, res) => {
+  app.patch("/api/vehicle-documents/:id/verify", requireAdmin, async (req, res) => {
     try {
       const { verifiedBy } = req.body;
       if (!verifiedBy) {
@@ -732,7 +774,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/vehicle-documents/:id", async (req, res) => {
+  app.delete("/api/vehicle-documents/:id", requireAdmin, async (req, res) => {
     try {
       await storage.deleteVehicleDocument(req.params.id);
       res.status(204).send();
