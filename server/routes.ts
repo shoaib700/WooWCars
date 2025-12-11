@@ -923,5 +923,86 @@ export async function registerRoutes(
     }
   });
 
+  // SEO Engine API Routes
+  app.get("/api/seo/tasks", requireAdmin, async (req, res) => {
+    try {
+      const tasks = await storage.getSeoTasks();
+      res.json(tasks);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch SEO tasks" });
+    }
+  });
+
+  app.post("/api/seo/tasks/:id/run", requireAdmin, async (req, res) => {
+    try {
+      const { seoEngine } = await import("./seoEngine");
+      await seoEngine.runTaskManually(req.params.id);
+      res.json({ success: true, message: "Task triggered" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to run task" });
+    }
+  });
+
+  app.post("/api/seo/tasks/:id/pause", requireAdmin, async (req, res) => {
+    try {
+      const { seoEngine } = await import("./seoEngine");
+      const task = await seoEngine.pauseTask(req.params.id);
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to pause task" });
+    }
+  });
+
+  app.post("/api/seo/tasks/:id/resume", requireAdmin, async (req, res) => {
+    try {
+      const { seoEngine } = await import("./seoEngine");
+      const task = await seoEngine.resumeTask(req.params.id);
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to resume task" });
+    }
+  });
+
+  app.get("/api/seo/activity", requireAdmin, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const logs = await storage.getSeoActivityLogs(limit);
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch activity logs" });
+    }
+  });
+
+  app.get("/api/seo/assets", requireAdmin, async (req, res) => {
+    try {
+      const assets = await storage.getSeoAssets();
+      res.json(assets);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch SEO assets" });
+    }
+  });
+
+  app.patch("/api/seo/assets/:id/deploy", requireAdmin, async (req, res) => {
+    try {
+      const asset = await storage.updateSeoAsset(req.params.id, {
+        isDeployed: true,
+        deployedAt: new Date(),
+        status: 'deployed',
+      });
+      res.json(asset);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to deploy asset" });
+    }
+  });
+
+  app.get("/api/seo/metrics", requireAdmin, async (req, res) => {
+    try {
+      const metrics = await storage.getSeoMetrics();
+      res.json(metrics);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch SEO metrics" });
+    }
+  });
+
   return httpServer;
 }

@@ -56,6 +56,11 @@ async function initStripe() {
     stripeSync.syncBackfill()
       .then(() => console.log('Stripe data synced'))
       .catch((err: any) => console.error('Error syncing Stripe data:', err));
+    
+    // Initialize SEO Engine
+    const { seoEngine } = await import("./seoEngine");
+    await seoEngine.initialize();
+    console.log('SEO Engine initialized');
   } catch (error) {
     console.error('Failed to initialize Stripe:', error);
   }
