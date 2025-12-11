@@ -298,3 +298,101 @@ export const DOCUMENT_STATUS = ['pending', 'uploaded', 'verified', 'rejected', '
 export const driverDocumentTypeSchema = z.enum(DRIVER_DOCUMENT_TYPES);
 export const vehicleDocumentTypeSchema = z.enum(VEHICLE_DOCUMENT_TYPES);
 export const documentStatusSchema = z.enum(DOCUMENT_STATUS);
+
+// SEO Engine Tables
+export const SEO_TASK_TYPES = [
+  'sitemap_generation',
+  'meta_tag_optimization',
+  'schema_markup',
+  'keyword_tracking',
+  'content_generation',
+  'social_post_draft',
+  'analytics_sync',
+  'backlink_check',
+  'page_speed_check'
+] as const;
+
+export const SEO_TASK_STATUS = ['active', 'paused', 'running', 'completed', 'failed'] as const;
+
+export const seoTasks = pgTable("seo_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskType: text("task_type").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default('active'),
+  lastRun: timestamp("last_run"),
+  nextRun: timestamp("next_run"),
+  runIntervalMinutes: integer("run_interval_minutes").default(60),
+  successCount: integer("success_count").default(0),
+  failureCount: integer("failure_count").default(0),
+  config: text("config"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSeoTaskSchema = createInsertSchema(seoTasks).omit({
+  id: true,
+  createdAt: true,
+  lastRun: true,
+  successCount: true,
+  failureCount: true,
+});
+export type InsertSeoTask = z.infer<typeof insertSeoTaskSchema>;
+export type SeoTask = typeof seoTasks.$inferSelect;
+
+export const seoActivityLogs = pgTable("seo_activity_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").references(() => seoTasks.id),
+  taskType: text("task_type").notNull(),
+  action: text("action").notNull(),
+  description: text("description").notNull(),
+  status: text("status").notNull().default('success'),
+  details: text("details"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSeoActivityLogSchema = createInsertSchema(seoActivityLogs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSeoActivityLog = z.infer<typeof insertSeoActivityLogSchema>;
+export type SeoActivityLog = typeof seoActivityLogs.$inferSelect;
+
+export const seoAssets = pgTable("seo_assets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  assetType: text("asset_type").notNull(),
+  name: text("name").notNull(),
+  content: text("content"),
+  status: text("status").notNull().default('draft'),
+  isDeployed: boolean("is_deployed").default(false),
+  deployedAt: timestamp("deployed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSeoAssetSchema = createInsertSchema(seoAssets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  deployedAt: true,
+});
+export type InsertSeoAsset = z.infer<typeof insertSeoAssetSchema>;
+export type SeoAsset = typeof seoAssets.$inferSelect;
+
+export const seoMetrics = pgTable("seo_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  metricType: text("metric_type").notNull(),
+  value: text("value").notNull(),
+  previousValue: text("previous_value"),
+  changePercent: decimal("change_percent", { precision: 5, scale: 2 }),
+  recordedAt: timestamp("recorded_at").defaultNow(),
+});
+
+export const insertSeoMetricSchema = createInsertSchema(seoMetrics).omit({
+  id: true,
+  recordedAt: true,
+});
+export type InsertSeoMetric = z.infer<typeof insertSeoMetricSchema>;
+export type SeoMetric = typeof seoMetrics.$inferSelect;
+
+export const seoTaskTypeSchema = z.enum(SEO_TASK_TYPES);
+export const seoTaskStatusSchema = z.enum(SEO_TASK_STATUS);
