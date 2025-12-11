@@ -10,7 +10,11 @@ import {
   type Promotion, type InsertPromotion, promotions,
   type Vehicle, type InsertVehicle, vehicles,
   type DriverDocument, type InsertDriverDocument, driverDocuments,
-  type VehicleDocument, type InsertVehicleDocument, vehicleDocuments
+  type VehicleDocument, type InsertVehicleDocument, vehicleDocuments,
+  type SeoTask, type InsertSeoTask, seoTasks,
+  type SeoActivityLog, type InsertSeoActivityLog, seoActivityLogs,
+  type SeoAsset, type InsertSeoAsset, seoAssets,
+  type SeoMetric, type InsertSeoMetric, seoMetrics
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -111,6 +115,25 @@ export interface IStorage {
   updateVehicleDocument(id: string, doc: Partial<InsertVehicleDocument>): Promise<VehicleDocument | undefined>;
   verifyVehicleDocument(id: string, verifiedBy: string): Promise<VehicleDocument | undefined>;
   deleteVehicleDocument(id: string): Promise<boolean>;
+  
+  // SEO Engine
+  getSeoTasks(): Promise<SeoTask[]>;
+  getSeoTask(id: string): Promise<SeoTask | undefined>;
+  createSeoTask(task: InsertSeoTask): Promise<SeoTask>;
+  updateSeoTask(id: string, task: Partial<SeoTask>): Promise<SeoTask | undefined>;
+  deleteSeoTask(id: string): Promise<boolean>;
+  
+  getSeoActivityLogs(limit?: number): Promise<SeoActivityLog[]>;
+  createSeoActivityLog(log: InsertSeoActivityLog): Promise<SeoActivityLog>;
+  
+  getSeoAssets(): Promise<SeoAsset[]>;
+  getSeoAsset(id: string): Promise<SeoAsset | undefined>;
+  createSeoAsset(asset: InsertSeoAsset): Promise<SeoAsset>;
+  updateSeoAsset(id: string, asset: Partial<SeoAsset>): Promise<SeoAsset | undefined>;
+  deleteSeoAsset(id: string): Promise<boolean>;
+  
+  getSeoMetrics(): Promise<SeoMetric[]>;
+  createSeoMetric(metric: InsertSeoMetric): Promise<SeoMetric>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -529,6 +552,79 @@ export class DatabaseStorage implements IStorage {
   async deleteVehicleDocument(id: string): Promise<boolean> {
     await db.delete(vehicleDocuments).where(eq(vehicleDocuments.id, id));
     return true;
+  }
+
+  // SEO Engine Methods
+  async getSeoTasks(): Promise<SeoTask[]> {
+    return db.select().from(seoTasks).orderBy(desc(seoTasks.createdAt));
+  }
+
+  async getSeoTask(id: string): Promise<SeoTask | undefined> {
+    const [task] = await db.select().from(seoTasks).where(eq(seoTasks.id, id));
+    return task;
+  }
+
+  async createSeoTask(task: InsertSeoTask): Promise<SeoTask> {
+    const [newTask] = await db.insert(seoTasks).values(task).returning();
+    return newTask;
+  }
+
+  async updateSeoTask(id: string, task: Partial<SeoTask>): Promise<SeoTask | undefined> {
+    const [updated] = await db.update(seoTasks)
+      .set(task)
+      .where(eq(seoTasks.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSeoTask(id: string): Promise<boolean> {
+    await db.delete(seoTasks).where(eq(seoTasks.id, id));
+    return true;
+  }
+
+  async getSeoActivityLogs(limit: number = 50): Promise<SeoActivityLog[]> {
+    return db.select().from(seoActivityLogs).orderBy(desc(seoActivityLogs.createdAt)).limit(limit);
+  }
+
+  async createSeoActivityLog(log: InsertSeoActivityLog): Promise<SeoActivityLog> {
+    const [newLog] = await db.insert(seoActivityLogs).values(log).returning();
+    return newLog;
+  }
+
+  async getSeoAssets(): Promise<SeoAsset[]> {
+    return db.select().from(seoAssets).orderBy(desc(seoAssets.createdAt));
+  }
+
+  async getSeoAsset(id: string): Promise<SeoAsset | undefined> {
+    const [asset] = await db.select().from(seoAssets).where(eq(seoAssets.id, id));
+    return asset;
+  }
+
+  async createSeoAsset(asset: InsertSeoAsset): Promise<SeoAsset> {
+    const [newAsset] = await db.insert(seoAssets).values(asset).returning();
+    return newAsset;
+  }
+
+  async updateSeoAsset(id: string, asset: Partial<SeoAsset>): Promise<SeoAsset | undefined> {
+    const [updated] = await db.update(seoAssets)
+      .set({ ...asset, updatedAt: new Date() })
+      .where(eq(seoAssets.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSeoAsset(id: string): Promise<boolean> {
+    await db.delete(seoAssets).where(eq(seoAssets.id, id));
+    return true;
+  }
+
+  async getSeoMetrics(): Promise<SeoMetric[]> {
+    return db.select().from(seoMetrics).orderBy(desc(seoMetrics.recordedAt));
+  }
+
+  async createSeoMetric(metric: InsertSeoMetric): Promise<SeoMetric> {
+    const [newMetric] = await db.insert(seoMetrics).values(metric).returning();
+    return newMetric;
   }
 }
 
