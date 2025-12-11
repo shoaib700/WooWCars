@@ -929,6 +929,128 @@ export default function AdminDashboard() {
 
           {/* DISPATCH TAB */}
           <TabsContent value="dispatch" className="space-y-4">
+            {/* Alert Counters Row */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <Card className="bg-red-500/10 border-red-500/30" data-testid="card-total-alerts">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center">
+                    <AlertTriangle className="w-5 h-5 text-red-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-red-400" data-testid="text-total-alerts-count">{alertCount}</div>
+                    <div className="text-xs text-red-400/70">TOTAL ALERTS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-orange-500/10 border-orange-500/30" data-testid="card-driver-alerts">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center">
+                    <Users className="w-5 h-5 text-orange-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-orange-400" data-testid="text-driver-alerts-count">
+                      {driverDocuments.filter(d => {
+                        const exp = getExpiryStatus(d.expiryDate);
+                        return exp && (exp.status === 'expired' || exp.status === 'expiring_soon');
+                      }).length}
+                    </div>
+                    <div className="text-xs text-orange-400/70">DRIVER ALERTS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-blue-500/10 border-blue-500/30" data-testid="card-vehicle-alerts">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                    <Car className="w-5 h-5 text-blue-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-blue-400" data-testid="text-vehicle-alerts-count">
+                      {vehicleDocuments.filter(d => {
+                        const exp = getExpiryStatus(d.expiryDate);
+                        return exp && (exp.status === 'expired' || exp.status === 'expiring_soon');
+                      }).length}
+                    </div>
+                    <div className="text-xs text-blue-400/70">VEHICLE ALERTS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-purple-500/10 border-purple-500/30" data-testid="card-active-jobs">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
+                    <Clock className="w-5 h-5 text-purple-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-purple-400" data-testid="text-active-jobs-count">{bookings.filter(b => b.status === 'in_progress').length}</div>
+                    <div className="text-xs text-purple-400/70">ACTIVE JOBS</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Driver Status Columns */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card className="bg-green-500/10 border-green-500/30" data-testid="card-drivers-engaged">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-green-400 flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                    Drivers Engaged (<span data-testid="text-engaged-count">{drivers.filter(d => d.status === 'busy').length}</span>)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-32 overflow-y-auto">
+                  {drivers.filter(d => d.status === 'busy').map(driver => (
+                    <div key={driver.id} className="flex items-center justify-between text-sm p-2 bg-white/5 rounded">
+                      <span className="text-white/80">{driver.name}</span>
+                      <Badge className="bg-green-500/20 text-green-400 text-xs">{driver.vehiclePlate}</Badge>
+                    </div>
+                  ))}
+                  {drivers.filter(d => d.status === 'busy').length === 0 && (
+                    <p className="text-white/40 text-xs text-center py-2">No drivers engaged</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-yellow-500/10 border-yellow-500/30" data-testid="card-drivers-waiting">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-yellow-400 flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-yellow-400" />
+                    Drivers Waiting (<span data-testid="text-waiting-count">{drivers.filter(d => d.status === 'available').length}</span>)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-32 overflow-y-auto">
+                  {drivers.filter(d => d.status === 'available').map(driver => (
+                    <div key={driver.id} className="flex items-center justify-between text-sm p-2 bg-white/5 rounded">
+                      <span className="text-white/80">{driver.name}</span>
+                      <Badge className="bg-yellow-500/20 text-yellow-400 text-xs">{driver.vehicleType}</Badge>
+                    </div>
+                  ))}
+                  {drivers.filter(d => d.status === 'available').length === 0 && (
+                    <p className="text-white/40 text-xs text-center py-2">No drivers available</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gray-500/10 border-gray-500/30" data-testid="card-drivers-offline">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-gray-400 flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-gray-400" />
+                    On Break / Offline (<span data-testid="text-offline-count">{drivers.filter(d => d.status === 'offline').length}</span>)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-32 overflow-y-auto">
+                  {drivers.filter(d => d.status === 'offline').map(driver => (
+                    <div key={driver.id} className="flex items-center justify-between text-sm p-2 bg-white/5 rounded">
+                      <span className="text-white/80">{driver.name}</span>
+                      <Badge className="bg-gray-500/20 text-gray-400 text-xs">Offline</Badge>
+                    </div>
+                  ))}
+                  {drivers.filter(d => d.status === 'offline').length === 0 && (
+                    <p className="text-white/40 text-xs text-center py-2">No drivers offline</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Search and Filters */}
             <div className="flex flex-col sm:flex-row gap-4">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-3 w-4 h-4 text-white/40" />
@@ -954,6 +1076,14 @@ export default function AdminDashboard() {
                   <SelectItem value="cancelled">Cancelled</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Jobs Count */}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-white/60">JOBS ({filteredBookings.length})</h3>
+              <Button size="sm" variant="outline" className="border-white/20 text-white/60" onClick={refreshAll}>
+                <RefreshCw className="w-4 h-4 mr-1" /> Refresh
+              </Button>
             </div>
 
             {bookingsLoading ? (
