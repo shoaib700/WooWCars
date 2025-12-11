@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -171,7 +172,20 @@ const getStatusBadge = (status: string) => {
 export default function AdminDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState("");
+
+  // Check admin authentication
+  const { data: authData, isLoading: authLoading } = useQuery<{ isAdmin: boolean }>({
+    queryKey: ["/api/admin/check"],
+  });
+
+  useEffect(() => {
+    if (!authLoading && authData && !authData.isAdmin) {
+      setLocation("/admin/login");
+    }
+  }, [authData, authLoading, setLocation]);
+
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showAddDriver, setShowAddDriver] = useState(false);
@@ -789,6 +803,19 @@ export default function AdminDashboard() {
     refetchDriverDocs();
     refetchVehicleDocs();
   };
+
+  // Auth guard - show loading or redirect if not authenticated
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+        <div className="text-white">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!authData?.isAdmin) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white">
