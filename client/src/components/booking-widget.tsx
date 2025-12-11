@@ -83,6 +83,13 @@ export default function BookingWidget() {
 
   const detailsForm = useForm<z.infer<typeof detailsSchema>>({
     resolver: zodResolver(detailsSchema),
+    defaultValues: {
+      name: "",
+      phone: "",
+      email: "",
+      promoCode: "",
+      notes: "",
+    },
   });
 
   // Handlers
