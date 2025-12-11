@@ -1113,7 +1113,7 @@ export default function AdminDashboard() {
               <h2 className="text-lg font-semibold">Registered Drivers</h2>
               <Dialog open={showAddDriver} onOpenChange={setShowAddDriver}>
                 <DialogTrigger asChild>
-                  <Button className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-driver">
+                  <Button className="bg-blue-600 text-white hover:bg-blue-700" data-testid="button-add-driver">
                     <UserPlus className="w-4 h-4 mr-2" /> Add Driver
                   </Button>
                 </DialogTrigger>
