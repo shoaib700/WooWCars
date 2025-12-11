@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { CalendarIcon, Clock, MapPin, Navigation, ArrowRight, CheckCircle2, Car, Users, Briefcase, CreditCard, ChevronLeft, Plane, Gift, Share2, Copy, Luggage } from "lucide-react";
+import { CalendarIcon, Clock, MapPin, Navigation, ArrowRight, CheckCircle2, Car, Users, Briefcase, CreditCard, ChevronLeft, Plane, Gift, Share2, Copy, Luggage, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { VEHICLES, VehicleType } from "@/lib/mock-data";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@/lib/currency-context";
@@ -41,6 +42,9 @@ const locationSchema = z.object({
   date: z.date({ required_error: "Date is required" }),
   time: z.string().min(1, "Time is required"),
   flightNumber: z.string().optional(),
+  isReturn: z.boolean().default(false),
+  returnDate: z.date().optional(),
+  returnTime: z.string().optional(),
 });
 
 const detailsSchema = z.object({
@@ -70,8 +74,12 @@ export default function BookingWidget() {
       pickup: "London Heathrow (LHR)",
       date: new Date(),
       time: "12:00",
+      isReturn: false,
+      returnTime: "12:00",
     },
   });
+
+  const isReturn = locationForm.watch("isReturn");
 
   const detailsForm = useForm<z.infer<typeof detailsSchema>>({
     resolver: zodResolver(detailsSchema),
@@ -98,6 +106,18 @@ export default function BookingWidget() {
       const [hours, minutes] = bookingData.time.split(':').map(Number);
       pickupDateTime.setHours(hours, minutes, 0, 0);
       
+      // Calculate return date if selected
+      let returnDateTime = null;
+      if (bookingData.isReturn && bookingData.returnDate) {
+        returnDateTime = new Date(bookingData.returnDate);
+        const [rHours, rMinutes] = (bookingData.returnTime || "12:00").split(':').map(Number);
+        returnDateTime.setHours(rHours, rMinutes, 0, 0);
+      }
+
+      // Calculate price with 10% discount for return
+      const basePrice = (selectedVehicle?.basePrice || 45) + 10;
+      const returnPrice = bookingData.isReturn ? basePrice * 0.9 : null;
+
       const bookingPayload = {
         customerName: data.name,
         customerEmail: data.email,
@@ -109,10 +129,13 @@ export default function BookingWidget() {
         vehicleType: selectedVehicle?.id || 'saloon',
         passengers: selectedVehicle?.capacity || 4,
         luggage: selectedVehicle?.luggage || 2,
-        price: String((selectedVehicle?.basePrice || 45) + 10),
+        price: String(basePrice),
         currency: currency,
         notes: data.notes || null,
         promoCode: data.promoCode || null,
+        isReturn: bookingData.isReturn || false,
+        returnDate: returnDateTime?.toISOString() || null,
+        returnPrice: returnPrice ? String(returnPrice) : null,
       };
       
       const response = await fetch('/api/bookings', {
@@ -333,6 +356,93 @@ export default function BookingWidget() {
                         </FormItem>
                       )}
                     />
+
+                    {/* Return Journey Toggle */}
+                    <FormField
+                      control={locationForm.control}
+                      name="isReturn"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center justify-between p-3 bg-white/5 rounded-lg border border-white/10">
+                          <div className="flex items-center gap-3">
+                            <RotateCcw className="w-5 h-5 text-primary" />
+                            <div>
+                              <FormLabel className="text-white/90 font-medium">Return Journey</FormLabel>
+                              <p className="text-xs text-white/50">Add a return trip and save 10%</p>
+                            </div>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              data-testid="switch-return-journey"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    {/* Return Date/Time - Show only if return is selected */}
+                    {isReturn && (
+                      <div className="grid grid-cols-2 gap-4 p-3 bg-primary/10 rounded-lg border border-primary/20">
+                        <FormField
+                          control={locationForm.control}
+                          name="returnDate"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                              <FormLabel className="text-white/80">Return Date</FormLabel>
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <FormControl>
+                                    <Button
+                                      variant={"outline"}
+                                      className={cn(
+                                        "w-full pl-3 text-left font-normal bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-primary",
+                                        !field.value && "text-muted-foreground"
+                                      )}
+                                    >
+                                      {field.value ? (
+                                        format(field.value, "PPP")
+                                      ) : (
+                                        <span>Pick date</span>
+                                      )}
+                                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                    </Button>
+                                  </FormControl>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0 bg-zinc-900 border-zinc-800" align="start">
+                                  <Calendar
+                                    mode="single"
+                                    selected={field.value}
+                                    onSelect={field.onChange}
+                                    disabled={(date) => date < new Date()}
+                                    initialFocus
+                                    className="bg-zinc-950 text-white rounded-md border border-zinc-800"
+                                  />
+                                </PopoverContent>
+                              </Popover>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        <FormField
+                          control={locationForm.control}
+                          name="returnTime"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-white/80">Return Time</FormLabel>
+                              <div className="relative">
+                                <Clock className="absolute left-3 top-3 w-4 h-4 text-primary" />
+                                <FormControl>
+                                  <Input type="time" className="pl-10 bg-white/5 border-white/10 text-white focus:border-primary/50" {...field} />
+                                </FormControl>
+                              </div>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    )}
 
                     <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
                       {t("booking.cta")} <ArrowRight className="ml-2 w-4 h-4" />

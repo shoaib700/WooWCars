@@ -1303,7 +1303,7 @@ export default function AdminDashboard() {
               <h2 className="text-lg font-semibold">Registered Vehicles</h2>
               <Dialog open={showAddVehicle} onOpenChange={setShowAddVehicle}>
                 <DialogTrigger asChild>
-                  <Button className="bg-primary text-black hover:bg-primary/90" data-testid="button-add-vehicle">
+                  <Button className="bg-blue-600 text-white hover:bg-blue-700" data-testid="button-add-vehicle">
                     <Plus className="w-4 h-4 mr-2" /> Add Vehicle
                   </Button>
                 </DialogTrigger>

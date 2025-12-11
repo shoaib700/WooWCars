@@ -59,6 +59,10 @@ export const bookings = pgTable("bookings", {
   driverId: varchar("driver_id").references(() => drivers.id),
   notes: text("notes"),
   promoCode: text("promo_code"),
+  isReturn: boolean("is_return").default(false),
+  returnDate: timestamp("return_date"),
+  returnPrice: decimal("return_price", { precision: 10, scale: 2 }),
+  verificationCode: text("verification_code"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -70,6 +74,7 @@ export const insertBookingSchema = createInsertSchema(bookings).omit({
   updatedAt: true,
   driverId: true,
   status: true,
+  verificationCode: true,
 });
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
 export type Booking = typeof bookings.$inferSelect;
