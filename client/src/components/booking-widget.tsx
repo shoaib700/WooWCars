@@ -117,6 +117,7 @@ export default function BookingWidget() {
       // Calculate price with 10% discount for return
       const basePrice = (selectedVehicle?.basePrice || 45) + 10;
       const returnPrice = bookingData.isReturn ? basePrice * 0.9 : null;
+      const totalPrice = basePrice + (returnPrice || 0);
 
       const bookingPayload = {
         customerName: data.name,
@@ -136,6 +137,7 @@ export default function BookingWidget() {
         isReturn: bookingData.isReturn || false,
         returnDate: returnDateTime?.toISOString() || null,
         returnPrice: returnPrice ? String(returnPrice) : null,
+        paymentStatus: 'pending',
       };
       
       const response = await fetch('/api/bookings', {
@@ -151,12 +153,46 @@ export default function BookingWidget() {
       
       const booking = await response.json();
       setBookingRef(booking.bookingRef);
-      setStep(4);
       
-      toast({
-        title: t("booking.success"),
-        description: `Booking reference: ${booking.bookingRef}`,
+      // Create Stripe checkout session for immediate payment
+      const checkoutResponse = await fetch('/api/checkout/create-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookingId: booking.id,
+          amount: totalPrice,
+          customerEmail: data.email,
+          customerName: data.name,
+          description: `Transfer: ${bookingData.pickup} to ${bookingData.dropoff}`,
+          successUrl: `${window.location.origin}/booking-success?ref=${booking.bookingRef}`,
+          cancelUrl: `${window.location.origin}/?cancelled=true`,
+        }),
       });
+      
+      if (!checkoutResponse.ok) {
+        // If Stripe checkout fails, still show confirmation (payment can be collected later)
+        console.error('Stripe checkout creation failed');
+        setStep(4);
+        toast({
+          title: t("booking.success"),
+          description: `Booking reference: ${booking.bookingRef}. Payment link will be sent separately.`,
+        });
+        return;
+      }
+      
+      const { url } = await checkoutResponse.json();
+      
+      if (url) {
+        // Redirect to Stripe checkout
+        window.location.href = url;
+      } else {
+        // Fallback: show confirmation
+        setStep(4);
+        toast({
+          title: t("booking.success"),
+          description: `Booking reference: ${booking.bookingRef}`,
+        });
+      }
     } catch (error: any) {
       toast({
         title: "Booking Failed",

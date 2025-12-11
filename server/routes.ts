@@ -176,7 +176,7 @@ export async function registerRoutes(
 
   app.post("/api/checkout/create-session", async (req, res) => {
     try {
-      const { bookingId, amount, customerEmail, customerName, description } = req.body;
+      const { bookingId, amount, customerEmail, customerName, description, successUrl, cancelUrl } = req.body;
       
       if (!bookingId || !amount) {
         return res.status(400).json({ error: "Booking ID and amount are required" });
@@ -204,9 +204,11 @@ export async function registerRoutes(
           bookingId,
           customerName,
         },
-        success_url: `${baseUrl}/payment-success?session_id={CHECKOUT_SESSION_ID}&booking=${bookingId}`,
-        cancel_url: `${baseUrl}/payment-cancelled?booking=${bookingId}`,
+        success_url: successUrl || `${baseUrl}/booking-success?session_id={CHECKOUT_SESSION_ID}&ref=${bookingId}`,
+        cancel_url: cancelUrl || `${baseUrl}/?cancelled=true`,
       });
+
+      await storage.updateBooking(bookingId, { stripeSessionId: session.id });
 
       res.json({ url: session.url, sessionId: session.id });
     } catch (error: any) {

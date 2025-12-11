@@ -8,6 +8,7 @@ import Home from "@/pages/home";
 import AdminDashboard from "@/pages/admin";
 import AdminLogin from "@/pages/admin-login";
 import DriverPortal from "@/pages/driver-portal";
+import BookingSuccess from "@/pages/booking-success";
 import "@/lib/i18n";
 import { CurrencyProvider } from "@/lib/currency-context";
 
@@ -42,6 +43,7 @@ function Router() {
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/admin" component={ProtectedAdminRoute} />
       <Route path="/driver-portal" component={DriverPortal} />
+      <Route path="/booking-success" component={BookingSuccess} />
       <Route component={NotFound} />
     </Switch>
   );
