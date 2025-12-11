@@ -224,6 +224,8 @@ export default function AdminDashboard() {
   const [showAddVehicleDoc, setShowAddVehicleDoc] = useState(false);
   const [showJobEdit, setShowJobEdit] = useState(false);
   const [editingJob, setEditingJob] = useState<Booking | null>(null);
+  const [showCreateBooking, setShowCreateBooking] = useState(false);
+  const [generatedPaymentLink, setGeneratedPaymentLink] = useState<string | null>(null);
 
   const driverForm = useForm<z.infer<typeof addDriverSchema>>({
     resolver: zodResolver(addDriverSchema),
@@ -496,6 +498,71 @@ export default function AdminDashboard() {
         description: error.message,
         variant: "destructive"
       });
+    }
+  });
+
+  const createBookingMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof jobEditSchema>) => {
+      const res = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: data.customerName,
+          customerEmail: data.customerEmail,
+          customerPhone: data.customerPhone,
+          pickupAddress: data.pickupAddress,
+          dropoffAddress: data.dropoffAddress,
+          pickupDate: data.pickupDate ? new Date(data.pickupDate).toISOString() : new Date().toISOString(),
+          vehicleType: data.vehicleType,
+          passengers: data.passengers,
+          luggage: data.luggage,
+          price: data.price,
+          parkingFee: data.parkingFee || "0",
+          waitCharge: data.waitCharge || "0",
+          extras: data.extras || "0",
+          flightNumber: data.flightNumber,
+          notes: data.notes,
+          currency: "GBP",
+          paymentStatus: data.paymentStatus || "pending",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create booking");
+      return res.json();
+    },
+    onSuccess: (booking) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      toast({ title: "Booking Created", description: `Booking ${booking.bookingRef} has been created` });
+      setEditingJob(booking);
+      return booking;
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const createPaymentLinkMutation = useMutation({
+    mutationFn: async ({ bookingId, amount, customerEmail, customerName, description }: { 
+      bookingId: string; 
+      amount: number; 
+      customerEmail: string; 
+      customerName: string;
+      description: string;
+    }) => {
+      const res = await fetch("/api/checkout/create-payment-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, amount, customerEmail, customerName, description }),
+      });
+      if (!res.ok) throw new Error("Failed to create payment link");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setGeneratedPaymentLink(data.url);
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      toast({ title: "Payment Link Created", description: "Payment link has been generated" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
 
@@ -1165,9 +1232,46 @@ export default function AdminDashboard() {
             {/* Jobs Count */}
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium text-white/60">JOBS ({filteredBookings.length})</h3>
-              <Button size="sm" variant="outline" className="border-white/20 text-white/60" onClick={refreshAll}>
-                <RefreshCw className="w-4 h-4 mr-1" /> Refresh
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  size="sm" 
+                  className="bg-primary text-black hover:bg-primary/90"
+                  onClick={() => {
+                    jobEditForm.reset({
+                      customerName: "",
+                      customerEmail: "",
+                      customerPhone: "",
+                      pickupAddress: "",
+                      dropoffAddress: "",
+                      viaAddress: "",
+                      pickupDate: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+                      flightNumber: "",
+                      vehicleType: "saloon",
+                      passengers: 1,
+                      luggage: 0,
+                      price: "0",
+                      parkingFee: "0",
+                      waitCharge: "0",
+                      extras: "0",
+                      waitAndReturn: false,
+                      notes: "",
+                      jobComments: "",
+                      status: "pending",
+                      driverId: "",
+                      assignedVehicleId: "",
+                      paymentStatus: "pending",
+                    });
+                    setGeneratedPaymentLink(null);
+                    setShowCreateBooking(true);
+                  }}
+                  data-testid="button-create-booking"
+                >
+                  <Plus className="w-4 h-4 mr-1" /> Create Booking
+                </Button>
+                <Button size="sm" variant="outline" className="border-white/20 text-white/60" onClick={refreshAll}>
+                  <RefreshCw className="w-4 h-4 mr-1" /> Refresh
+                </Button>
+              </div>
             </div>
 
             {bookingsLoading ? (
@@ -2626,6 +2730,322 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Create Booking Modal */}
+        <Dialog open={showCreateBooking} onOpenChange={setShowCreateBooking}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-3">
+                <Plus className="w-5 h-5 text-primary" />
+                <span className="text-primary">CREATE NEW BOOKING</span>
+              </DialogTitle>
+            </DialogHeader>
+
+            <Form {...jobEditForm}>
+              <form onSubmit={jobEditForm.handleSubmit(async (data) => {
+                const booking = await createBookingMutation.mutateAsync(data);
+                if (booking) {
+                  setEditingJob(booking);
+                }
+              })} className="space-y-4">
+                
+                {/* Customer Info Section */}
+                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
+                  <h3 className="text-green-400 font-medium mb-3 flex items-center gap-2">
+                    <Users className="w-4 h-4" /> Customer Details
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <FormField control={jobEditForm.control} name="customerName" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Name *</FormLabel>
+                        <FormControl>
+                          <Input {...field} className="bg-white/5 border-white/10 text-white" placeholder="Customer name" data-testid="input-new-customer-name" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="customerPhone" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Phone *</FormLabel>
+                        <FormControl>
+                          <Input {...field} className="bg-white/5 border-white/10 text-white" placeholder="+44 7xxx xxx xxx" data-testid="input-new-customer-phone" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="customerEmail" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Email *</FormLabel>
+                        <FormControl>
+                          <Input {...field} className="bg-white/5 border-white/10 text-white" placeholder="email@example.com" data-testid="input-new-customer-email" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+
+                {/* Journey Details */}
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
+                  <h3 className="text-yellow-400 font-medium mb-3 flex items-center gap-2">
+                    <MapPin className="w-4 h-4" /> Journey Details
+                  </h3>
+                  <div className="space-y-3">
+                    <FormField control={jobEditForm.control} name="pickupAddress" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-green-400">Pickup Address *</FormLabel>
+                        <FormControl>
+                          <Input {...field} className="bg-white/5 border-green-500/30 text-white" placeholder="e.g., Heathrow Airport Terminal 5" data-testid="input-new-pickup-address" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="dropoffAddress" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-red-400">Dropoff Address *</FormLabel>
+                        <FormControl>
+                          <Input {...field} className="bg-white/5 border-red-500/30 text-white" placeholder="e.g., 10 Downing Street, London" data-testid="input-new-dropoff-address" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <FormField control={jobEditForm.control} name="pickupDate" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/60">Pickup Date & Time *</FormLabel>
+                          <FormControl>
+                            <Input type="datetime-local" {...field} className="bg-white/5 border-white/10 text-white" data-testid="input-new-pickup-date" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                      <FormField control={jobEditForm.control} name="flightNumber" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-white/60">Flight Number</FormLabel>
+                          <FormControl>
+                            <Input {...field} className="bg-white/5 border-white/10 text-white" placeholder="e.g., BA123" data-testid="input-new-flight" />
+                          </FormControl>
+                        </FormItem>
+                      )} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Vehicle & Passengers */}
+                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
+                  <h3 className="text-blue-400 font-medium mb-3 flex items-center gap-2">
+                    <Car className="w-4 h-4" /> Vehicle & Passengers
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <FormField control={jobEditForm.control} name="vehicleType" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Vehicle Type *</FormLabel>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger className="bg-white/5 border-white/10 text-white" data-testid="select-new-vehicle-type">
+                            <SelectValue placeholder="Select vehicle" />
+                          </SelectTrigger>
+                          <SelectContent className="bg-zinc-900 border-zinc-800">
+                            <SelectItem value="saloon">Saloon (1-4 pax)</SelectItem>
+                            <SelectItem value="estate">Estate (1-4 pax, extra luggage)</SelectItem>
+                            <SelectItem value="mpv">MPV (1-6 pax)</SelectItem>
+                            <SelectItem value="executive">Executive (1-3 pax)</SelectItem>
+                            <SelectItem value="minibus">Minibus (7+ pax)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="passengers" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Passengers *</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" min="1" className="bg-white/5 border-white/10 text-white" data-testid="input-new-passengers" />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="luggage" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Luggage</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" min="0" className="bg-white/5 border-white/10 text-white" data-testid="input-new-luggage" />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+
+                {/* Pricing */}
+                <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4">
+                  <h3 className="text-purple-400 font-medium mb-3 flex items-center gap-2">
+                    <PoundSterling className="w-4 h-4" /> Pricing
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <FormField control={jobEditForm.control} name="price" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Price (£) *</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" className="bg-white/5 border-white/10 text-white" data-testid="input-new-price" />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="parkingFee" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Parking</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" className="bg-white/5 border-white/10 text-white" data-testid="input-new-parking" />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="waitCharge" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Wait Charge</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" className="bg-white/5 border-white/10 text-white" data-testid="input-new-wait-charge" />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={jobEditForm.control} name="extras" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-white/60">Extras</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" className="bg-white/5 border-white/10 text-white" data-testid="input-new-extras" />
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
+                  <div className="mt-3 text-right">
+                    <span className="text-lg font-bold text-primary">
+                      Total: £{(
+                        parseFloat(jobEditForm.watch("price") || "0") +
+                        parseFloat(jobEditForm.watch("parkingFee") || "0") +
+                        parseFloat(jobEditForm.watch("waitCharge") || "0") +
+                        parseFloat(jobEditForm.watch("extras") || "0")
+                      ).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Notes */}
+                <FormField control={jobEditForm.control} name="notes" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-white/60">Notes</FormLabel>
+                    <FormControl>
+                      <Input {...field} className="bg-white/5 border-white/10 text-white" placeholder="Any special requirements..." data-testid="input-new-notes" />
+                    </FormControl>
+                  </FormItem>
+                )} />
+
+                {/* Payment Method Selection */}
+                <div className="bg-gray-500/10 border border-gray-500/30 rounded-lg p-4">
+                  <h3 className="text-gray-400 font-medium mb-3">Payment Method</h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={`border-white/20 text-white/80 h-16 ${jobEditForm.watch("paymentStatus") === "cash" ? "bg-green-500/20 border-green-500" : ""}`}
+                      onClick={() => jobEditForm.setValue("paymentStatus", "cash")}
+                      data-testid="button-payment-cash"
+                    >
+                      <div className="text-center">
+                        <div className="font-bold">💵 Cash</div>
+                        <div className="text-xs text-white/60">Pay driver directly</div>
+                      </div>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={`border-white/20 text-white/80 h-16 ${jobEditForm.watch("paymentStatus") === "pending" ? "bg-blue-500/20 border-blue-500" : ""}`}
+                      onClick={() => jobEditForm.setValue("paymentStatus", "pending")}
+                      data-testid="button-payment-card"
+                    >
+                      <div className="text-center">
+                        <div className="font-bold">💳 Card</div>
+                        <div className="text-xs text-white/60">Send payment link</div>
+                      </div>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Generated Payment Link Display */}
+                {generatedPaymentLink && (
+                  <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
+                    <h3 className="text-green-400 font-medium mb-2">Payment Link Generated</h3>
+                    <div className="flex gap-2">
+                      <Input 
+                        value={generatedPaymentLink} 
+                        readOnly 
+                        className="bg-white/5 border-white/10 text-white flex-1" 
+                        data-testid="input-payment-link"
+                      />
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(generatedPaymentLink);
+                          toast({ title: "Copied!", description: "Payment link copied to clipboard" });
+                        }}
+                        data-testid="button-copy-payment-link"
+                      >
+                        Copy
+                      </Button>
+                    </div>
+                    <p className="text-white/60 text-sm mt-2">Send this link to the customer to collect payment via Stripe.</p>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex flex-wrap gap-2 pt-4 border-t border-white/10">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    className="border-white/20 text-white/60"
+                    onClick={() => {
+                      setShowCreateBooking(false);
+                      setGeneratedPaymentLink(null);
+                    }}
+                    data-testid="button-cancel-create-booking"
+                  >
+                    Cancel
+                  </Button>
+                  <div className="flex-1" />
+                  {editingJob && jobEditForm.watch("paymentStatus") !== "cash" && (
+                    <Button 
+                      type="button" 
+                      variant="outline"
+                      className="border-blue-500/30 text-blue-400 hover:bg-blue-500/20"
+                      onClick={() => {
+                        const totalPrice = parseFloat(jobEditForm.getValues("price") || "0") +
+                          parseFloat(jobEditForm.getValues("parkingFee") || "0") +
+                          parseFloat(jobEditForm.getValues("waitCharge") || "0") +
+                          parseFloat(jobEditForm.getValues("extras") || "0");
+                        
+                        createPaymentLinkMutation.mutate({
+                          bookingId: editingJob.id,
+                          amount: totalPrice,
+                          customerEmail: jobEditForm.getValues("customerEmail"),
+                          customerName: jobEditForm.getValues("customerName"),
+                          description: `Transfer: ${jobEditForm.getValues("pickupAddress")} to ${jobEditForm.getValues("dropoffAddress")}`,
+                        });
+                      }}
+                      disabled={createPaymentLinkMutation.isPending}
+                      data-testid="button-generate-payment-link"
+                    >
+                      <Mail className="w-4 h-4 mr-1" /> 
+                      {createPaymentLinkMutation.isPending ? "Generating..." : "Generate Payment Link"}
+                    </Button>
+                  )}
+                  <Button 
+                    type="submit" 
+                    className="bg-green-600 text-white hover:bg-green-700"
+                    disabled={createBookingMutation.isPending}
+                    data-testid="button-save-new-booking"
+                  >
+                    <CheckCircle2 className="w-4 h-4 mr-1" /> 
+                    {createBookingMutation.isPending ? "Creating..." : "Create Booking"}
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
 
         {/* Job Edit Modal */}
         <Dialog open={showJobEdit} onOpenChange={setShowJobEdit}>

@@ -71,6 +71,8 @@ export const bookings = pgTable("bookings", {
   returnPrice: decimal("return_price", { precision: 10, scale: 2 }),
   verificationCode: text("verification_code"),
   paymentStatus: text("payment_status").default('pending'),
+  paymentLink: text("payment_link"),
+  stripeSessionId: text("stripe_session_id"),
   dispatchedAt: timestamp("dispatched_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
