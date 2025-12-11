@@ -149,6 +149,19 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/bookings/:id", requireAdmin, async (req, res) => {
+    try {
+      const booking = await storage.updateBooking(req.params.id, req.body);
+      if (!booking) {
+        return res.status(404).json({ error: "Booking not found" });
+      }
+      res.json(booking);
+    } catch (error) {
+      console.error("Failed to update booking:", error);
+      res.status(500).json({ error: "Failed to update booking" });
+    }
+  });
+
   // Drivers API (all admin-only)
   app.get("/api/drivers", requireAdmin, async (req, res) => {
     try {

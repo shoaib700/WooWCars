@@ -39,6 +39,7 @@ export interface IStorage {
   getBooking(id: string): Promise<Booking | undefined>;
   getBookingByRef(ref: string): Promise<Booking | undefined>;
   createBooking(booking: InsertBooking): Promise<Booking>;
+  updateBooking(id: string, data: Partial<Booking>): Promise<Booking | undefined>;
   updateBookingStatus(id: string, status: string): Promise<Booking | undefined>;
   assignDriver(bookingId: string, driverId: string): Promise<Booking | undefined>;
   completeBooking(id: string): Promise<Booking | undefined>;
@@ -181,6 +182,15 @@ export class DatabaseStorage implements IStorage {
   async updateBookingStatus(id: string, status: string): Promise<Booking | undefined> {
     const [updated] = await db.update(bookings)
       .set({ status, updatedAt: new Date() })
+      .where(eq(bookings.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateBooking(id: string, data: Partial<Booking>): Promise<Booking | undefined> {
+    const { id: _id, bookingRef: _ref, createdAt: _created, ...updateData } = data;
+    const [updated] = await db.update(bookings)
+      .set({ ...updateData, updatedAt: new Date() })
       .where(eq(bookings.id, id))
       .returning();
     return updated;
