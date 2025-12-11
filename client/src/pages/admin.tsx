@@ -9,7 +9,8 @@ import {
   Car, Users, Clock, MapPin, Phone, Mail, Plane, 
   CheckCircle2, XCircle, RefreshCw,
   Search, UserPlus, Truck, PoundSterling, Tag, Plus, Trash2,
-  FileText, Check, X, AlertTriangle, Shield, LogOut
+  FileText, Check, X, AlertTriangle, Shield, LogOut,
+  Zap, Activity, TrendingUp, Play, Pause, Eye, BarChart3
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ import {
 } from "@/components/ui/form";
 
 import { useToast } from "@/hooks/use-toast";
-import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion } from "@shared/schema";
+import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset } from "@shared/schema";
 import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS } from "@shared/schema";
 
 const addDriverSchema = z.object({
@@ -453,6 +454,36 @@ export default function AdminDashboard() {
       if (!res.ok) throw new Error("Failed to fetch vehicle documents");
       return res.json();
     },
+  });
+
+  const { data: seoTasks = [], refetch: refetchSeoTasks } = useQuery<SeoTask[]>({
+    queryKey: ["/api/seo/tasks"],
+    queryFn: async () => {
+      const res = await fetch("/api/seo/tasks");
+      if (!res.ok) throw new Error("Failed to fetch SEO tasks");
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: seoActivity = [], refetch: refetchSeoActivity } = useQuery<SeoActivityLog[]>({
+    queryKey: ["/api/seo/activity"],
+    queryFn: async () => {
+      const res = await fetch("/api/seo/activity?limit=50");
+      if (!res.ok) throw new Error("Failed to fetch SEO activity");
+      return res.json();
+    },
+    refetchInterval: 10000,
+  });
+
+  const { data: seoAssets = [], refetch: refetchSeoAssets } = useQuery<SeoAsset[]>({
+    queryKey: ["/api/seo/assets"],
+    queryFn: async () => {
+      const res = await fetch("/api/seo/assets");
+      if (!res.ok) throw new Error("Failed to fetch SEO assets");
+      return res.json();
+    },
+    refetchInterval: 30000,
   });
 
   // Mutations
@@ -907,6 +938,56 @@ export default function AdminDashboard() {
     },
   });
 
+  const runSeoTaskMutation = useMutation({
+    mutationFn: async (taskId: string) => {
+      const res = await fetch(`/api/seo/tasks/${taskId}/run`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to run task");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/activity"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/assets"] });
+      toast({ title: "Task Triggered", description: "SEO task is now running" });
+    },
+  });
+
+  const pauseSeoTaskMutation = useMutation({
+    mutationFn: async (taskId: string) => {
+      const res = await fetch(`/api/seo/tasks/${taskId}/pause`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to pause task");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/tasks"] });
+      toast({ title: "Task Paused" });
+    },
+  });
+
+  const resumeSeoTaskMutation = useMutation({
+    mutationFn: async (taskId: string) => {
+      const res = await fetch(`/api/seo/tasks/${taskId}/resume`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to resume task");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/tasks"] });
+      toast({ title: "Task Resumed" });
+    },
+  });
+
+  const deploySeoAssetMutation = useMutation({
+    mutationFn: async (assetId: string) => {
+      const res = await fetch(`/api/seo/assets/${assetId}/deploy`, { method: "PATCH" });
+      if (!res.ok) throw new Error("Failed to deploy asset");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/assets"] });
+      toast({ title: "Asset Deployed", description: "SEO asset has been deployed" });
+    },
+  });
+
   // Helper functions
   const getDriverName = (id: string) => drivers.find(d => d.id === id)?.name || "Unknown";
   const getVehicleInfo = (id: string) => {
@@ -953,6 +1034,9 @@ export default function AdminDashboard() {
     refetchPromos();
     refetchDriverDocs();
     refetchVehicleDocs();
+    refetchSeoTasks();
+    refetchSeoActivity();
+    refetchSeoAssets();
   };
 
   // Auth guard - show loading or redirect if not authenticated
@@ -1075,6 +1159,9 @@ export default function AdminDashboard() {
             </TabsTrigger>
             <TabsTrigger value="documents" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-documents">
               <FileText className="w-4 h-4 mr-2" /> Documents
+            </TabsTrigger>
+            <TabsTrigger value="seo" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-seo">
+              <Zap className="w-4 h-4 mr-2" /> Auto SEO
             </TabsTrigger>
           </TabsList>
 
@@ -2725,6 +2812,293 @@ export default function AdminDashboard() {
                       <p>No vehicle documents recorded</p>
                     </div>
                   )}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* AUTO SEO TAB */}
+          <TabsContent value="seo" className="space-y-6" data-testid="seo-tab-content">
+            {/* SEO Engine Overview */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card className="bg-green-500/10 border-green-500/30" data-testid="card-seo-active">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                    <Zap className="w-5 h-5 text-green-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-green-400" data-testid="text-seo-active-count">
+                      {seoTasks.filter(t => t.status === 'active').length}
+                    </div>
+                    <div className="text-xs text-green-400/70">ACTIVE TASKS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-blue-500/10 border-blue-500/30" data-testid="card-seo-assets">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                    <FileText className="w-5 h-5 text-blue-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-blue-400" data-testid="text-seo-assets-count">
+                      {seoAssets.length}
+                    </div>
+                    <div className="text-xs text-blue-400/70">ASSETS GENERATED</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-purple-500/10 border-purple-500/30" data-testid="card-seo-deployed">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
+                    <TrendingUp className="w-5 h-5 text-purple-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-purple-400" data-testid="text-seo-deployed-count">
+                      {seoAssets.filter(a => a.isDeployed).length}
+                    </div>
+                    <div className="text-xs text-purple-400/70">ASSETS DEPLOYED</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-yellow-500/10 border-yellow-500/30" data-testid="card-seo-activity">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                    <Activity className="w-5 h-5 text-yellow-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-yellow-400" data-testid="text-seo-activity-count">
+                      {seoActivity.length}
+                    </div>
+                    <div className="text-xs text-yellow-400/70">RECENT ACTIONS</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Automation Tasks */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-seo-tasks">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Zap className="w-5 h-5 text-primary" />
+                    SEO Automation Tasks
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 max-h-96 overflow-y-auto">
+                  {seoTasks.map(task => (
+                    <div key={task.id} className="p-3 bg-white/5 rounded-lg border border-white/10" data-testid={`seo-task-${task.id}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-white">{task.name}</span>
+                            <Badge className={`text-xs ${
+                              task.status === 'active' ? 'bg-green-500/20 text-green-400' :
+                              task.status === 'running' ? 'bg-blue-500/20 text-blue-400' :
+                              task.status === 'paused' ? 'bg-yellow-500/20 text-yellow-400' :
+                              'bg-gray-500/20 text-gray-400'
+                            }`}>
+                              {task.status}
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-white/60 mt-1">{task.description}</p>
+                          <div className="flex gap-4 mt-2 text-xs text-white/40">
+                            <span>Last: {task.lastRun ? format(new Date(task.lastRun), 'MMM d, HH:mm') : 'Never'}</span>
+                            <span>Next: {task.nextRun ? format(new Date(task.nextRun), 'MMM d, HH:mm') : 'N/A'}</span>
+                            <span className="text-green-400">{task.successCount || 0} runs</span>
+                          </div>
+                        </div>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-primary/30 text-primary hover:bg-primary/20"
+                            onClick={() => runSeoTaskMutation.mutate(task.id)}
+                            disabled={runSeoTaskMutation.isPending}
+                            data-testid={`button-run-seo-task-${task.id}`}
+                          >
+                            <Play className="w-3 h-3" />
+                          </Button>
+                          {task.status === 'active' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/20"
+                              onClick={() => pauseSeoTaskMutation.mutate(task.id)}
+                              data-testid={`button-pause-seo-task-${task.id}`}
+                            >
+                              <Pause className="w-3 h-3" />
+                            </Button>
+                          ) : task.status === 'paused' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-green-500/30 text-green-400 hover:bg-green-500/20"
+                              onClick={() => resumeSeoTaskMutation.mutate(task.id)}
+                              data-testid={`button-resume-seo-task-${task.id}`}
+                            >
+                              <Play className="w-3 h-3" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {seoTasks.length === 0 && (
+                    <div className="text-center py-8 text-white/60">
+                      <Zap className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No SEO tasks configured</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Activity Feed */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-seo-activity-feed">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Activity className="w-5 h-5 text-blue-400" />
+                    Real-Time Activity
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-96 overflow-y-auto">
+                  {seoActivity.map(log => (
+                    <div key={log.id} className={`p-3 rounded-lg border ${
+                      log.status === 'success' ? 'bg-green-500/10 border-green-500/20' :
+                      log.status === 'error' ? 'bg-red-500/10 border-red-500/20' :
+                      'bg-white/5 border-white/10'
+                    }`} data-testid={`seo-activity-${log.id}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            {log.status === 'success' ? (
+                              <CheckCircle2 className="w-4 h-4 text-green-400" />
+                            ) : log.status === 'error' ? (
+                              <XCircle className="w-4 h-4 text-red-400" />
+                            ) : (
+                              <Activity className="w-4 h-4 text-blue-400" />
+                            )}
+                            <span className="text-sm font-medium text-white">{log.action}</span>
+                          </div>
+                          <p className="text-xs text-white/60 mt-1">{log.description}</p>
+                        </div>
+                        <span className="text-xs text-white/40 whitespace-nowrap">
+                          {log.createdAt ? format(new Date(log.createdAt), 'HH:mm:ss') : ''}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                  {seoActivity.length === 0 && (
+                    <div className="text-center py-8 text-white/60">
+                      <Activity className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No activity yet - SEO engine is starting up</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Generated Assets */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-seo-assets-list">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-purple-400" />
+                  Generated SEO Assets
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-white/60 border-b border-white/10">
+                        <th className="text-left py-2 px-3">Asset</th>
+                        <th className="text-left py-2 px-3">Type</th>
+                        <th className="text-left py-2 px-3">Status</th>
+                        <th className="text-left py-2 px-3">Created</th>
+                        <th className="text-left py-2 px-3">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {seoAssets.map(asset => (
+                        <tr key={asset.id} className="border-b border-white/5" data-testid={`seo-asset-${asset.id}`}>
+                          <td className="py-3 px-3">
+                            <span className="text-white font-medium">{asset.name}</span>
+                          </td>
+                          <td className="py-3 px-3">
+                            <Badge className="bg-white/10 text-white/80">{asset.assetType}</Badge>
+                          </td>
+                          <td className="py-3 px-3">
+                            <Badge className={`${
+                              asset.isDeployed ? 'bg-green-500/20 text-green-400' :
+                              asset.status === 'ready' ? 'bg-blue-500/20 text-blue-400' :
+                              'bg-yellow-500/20 text-yellow-400'
+                            }`}>
+                              {asset.isDeployed ? 'Deployed' : asset.status}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-3 text-white/60">
+                            {asset.createdAt ? format(new Date(asset.createdAt), 'MMM d, HH:mm') : ''}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-blue-500/30 text-blue-400 hover:bg-blue-500/20"
+                                onClick={() => toast({ title: "Asset Preview", description: asset.content?.slice(0, 200) || "No content" })}
+                                data-testid={`button-preview-asset-${asset.id}`}
+                              >
+                                <Eye className="w-3 h-3" />
+                              </Button>
+                              {!asset.isDeployed && asset.status === 'ready' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="border-green-500/30 text-green-400 hover:bg-green-500/20"
+                                  onClick={() => deploySeoAssetMutation.mutate(asset.id)}
+                                  data-testid={`button-deploy-asset-${asset.id}`}
+                                >
+                                  <TrendingUp className="w-3 h-3 mr-1" /> Deploy
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {seoAssets.length === 0 && (
+                    <div className="text-center py-12 text-white/60">
+                      <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No SEO assets generated yet</p>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Marketing Initiatives Info */}
+            <Card className="bg-gradient-to-r from-primary/10 to-blue-500/10 border-primary/30" data-testid="card-seo-info">
+              <CardContent className="p-6">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
+                    <BarChart3 className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-white mb-2">Auto SEO Engine</h3>
+                    <p className="text-white/70 text-sm mb-4">
+                      The SEO engine automatically generates and manages your search engine optimization assets. 
+                      It creates sitemaps, optimizes meta tags, generates schema markup for rich snippets, 
+                      tracks keywords, and drafts social media content - all running automatically in the background.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge className="bg-green-500/20 text-green-400">Sitemap Generation</Badge>
+                      <Badge className="bg-blue-500/20 text-blue-400">Meta Tag Optimization</Badge>
+                      <Badge className="bg-purple-500/20 text-purple-400">Schema Markup</Badge>
+                      <Badge className="bg-yellow-500/20 text-yellow-400">Keyword Tracking</Badge>
+                      <Badge className="bg-orange-500/20 text-orange-400">Social Media Drafts</Badge>
+                      <Badge className="bg-pink-500/20 text-pink-400">Page Speed Monitoring</Badge>
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
