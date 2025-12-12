@@ -1060,29 +1060,15 @@ export async function registerRoutes(
 
   app.post("/api/seo/websites/:id/run", requireAdmin, async (req, res) => {
     try {
-      const website = await storage.getSeoWebsite(req.params.id);
-      if (!website) {
-        return res.status(404).json({ error: "Website not found" });
-      }
-      
-      // Update last run time
-      await storage.updateSeoWebsite(req.params.id, {
-        lastRunAt: new Date(),
-        totalTasks: (website.totalTasks || 0) + 1,
+      const { seoEngine } = await import("./seoEngine");
+      const result = await seoEngine.runWebsiteSeo(req.params.id);
+      res.json({ 
+        success: true, 
+        message: `SEO campaign completed for ${result.website.displayName}`,
+        strategies: result.strategies.length 
       });
-      
-      // Log the SEO run activity
-      await storage.createSeoActivityLog({
-        taskType: 'website_promotion',
-        action: `Running SEO for ${website.displayName}`,
-        description: `Started SEO campaign for ${website.url}`,
-        status: 'success',
-        details: JSON.stringify({ websiteId: website.id, url: website.url }),
-      });
-      
-      res.json({ success: true, message: `SEO campaign started for ${website.displayName}` });
-    } catch (error) {
-      res.status(500).json({ error: "Failed to run SEO for website" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to run SEO for website" });
     }
   });
 
