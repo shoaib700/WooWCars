@@ -1575,5 +1575,126 @@ export async function registerRoutes(
     }
   });
 
+  // Traffic Content Auto-Generation
+  app.post("/api/traffic/generate", requireAdmin, async (req, res) => {
+    try {
+      const results: {
+        blog?: any;
+        socialPosts: any[];
+        backlinks: any[];
+      } = {
+        socialPosts: [],
+        backlinks: []
+      };
+
+      // Generate SEO blog post
+      const blogTopics = [
+        "Top 10 Airport Transfer Tips for London Visitors",
+        "Why Heathrow Airport Transfers Save You Time and Money",
+        "A Complete Guide to Gatwick Airport Transportation",
+        "London Airport Transfers: What First-Time Visitors Need to Know",
+        "Executive Airport Transfers: The Business Traveler's Choice",
+        "Family-Friendly Airport Transfer Services in London",
+        "How to Choose the Best Airport Transfer Service",
+        "Stansted Airport: Your Complete Transfer Guide",
+        "Luton Airport Transfers Made Simple",
+        "The Ultimate London City Airport Travel Guide"
+      ];
+      
+      const randomTopic = blogTopics[Math.floor(Math.random() * blogTopics.length)];
+      const blogSlug = randomTopic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      
+      const blogContent = `
+# ${randomTopic}
+
+When it comes to traveling to and from London's airports, having a reliable transfer service makes all the difference. Whether you're arriving at Heathrow, Gatwick, Stansted, Luton, or London City Airport, professional transfer services ensure a smooth start or end to your journey.
+
+## Why Choose Professional Airport Transfers?
+
+**Reliability**: Our drivers track your flight in real-time, ensuring they're ready when you land, even if your flight is delayed.
+
+**Comfort**: Travel in style with clean, modern vehicles suited to your needs - from executive saloons to spacious MPVs for families.
+
+**Fixed Prices**: No surprises or surge pricing. Know exactly what you'll pay before you book.
+
+**Door-to-Door Service**: We pick you up from the terminal and drop you directly at your destination.
+
+## Booking Tips
+
+1. **Book in advance** - Secure your preferred vehicle and guarantee availability
+2. **Share your flight details** - We'll monitor your flight for any changes
+3. **Specify your needs** - Extra luggage? Child seats? Let us know when booking
+4. **Have your pickup point ready** - Know which terminal you'll arrive at
+
+## Our Service Areas
+
+We cover all major London airports and destinations throughout the UK. From quick transfers into central London to long-distance journeys to other cities, our professional drivers are ready to serve you.
+
+Ready to book your next airport transfer? Contact us today for a free quote!
+      `.trim();
+
+      results.blog = await storage.createSeoBlog({
+        title: randomTopic,
+        slug: blogSlug,
+        content: blogContent,
+        excerpt: `Expert tips and guidance on ${randomTopic.toLowerCase()}. Book your reliable London airport transfer today.`,
+        category: 'transport',
+        tags: ['airport', 'transfer', 'london', 'travel', 'tips'],
+        metaTitle: randomTopic,
+        metaDescription: `${randomTopic}. Professional airport transfer services across London. Book online for the best rates.`,
+        status: 'draft'
+      });
+
+      // Generate social media posts for different platforms
+      const socialTemplates = [
+        { platform: 'facebook', content: `✈️ Traveling to London? Book your airport transfer now and enjoy stress-free travel! 🚗\n\nFrom Heathrow to central London in comfort. Fixed prices, meet & greet service, flight tracking included.\n\n#LondonTravel #AirportTransfer #HeathrowAirport`, hashtags: ['LondonTravel', 'AirportTransfer', 'HeathrowAirport'] },
+        { platform: 'twitter', content: `Heading to London? ✈️ Skip the queues and book a private airport transfer. Fixed prices, professional drivers. Book now! 🚗 #AirportTransfer #London`, hashtags: ['AirportTransfer', 'London'] },
+        { platform: 'linkedin', content: `Business travelers: First impressions matter. Arrive at your London meetings refreshed and on time with our executive airport transfer service.\n\nProfessional drivers, premium vehicles, and flight tracking included. The smart choice for business travel.`, hashtags: ['BusinessTravel', 'ExecutiveTransfer'] },
+        { platform: 'instagram', content: `Your London adventure starts here! 🇬🇧✨\n\nBook your airport transfer and travel in style from any London airport.\n\n📍 Heathrow, Gatwick, Stansted, Luton & City Airport\n🚗 Premium vehicles\n💼 Professional service\n\n#London #Travel #AirportTransfer #LuxuryTravel`, hashtags: ['London', 'Travel', 'AirportTransfer', 'LuxuryTravel'] }
+      ];
+
+      for (const template of socialTemplates) {
+        const post = await storage.createSocialPost({
+          platform: template.platform,
+          content: template.content,
+          hashtags: template.hashtags,
+          status: 'draft'
+        });
+        results.socialPosts.push(post);
+      }
+
+      // Generate backlink opportunities
+      const backlinkTargets = [
+        { domain: 'tripadvisor.co.uk', url: 'https://www.tripadvisor.co.uk/Tourism-g186338-London_England-Vacations.html', da: 94 },
+        { domain: 'visitlondon.com', url: 'https://www.visitlondon.com/traveller-information/getting-to-london', da: 78 },
+        { domain: 'timeout.com', url: 'https://www.timeout.com/london/travel', da: 82 }
+      ];
+
+      for (const target of backlinkTargets) {
+        const backlink = await storage.createBacklinkOpportunity({
+          targetDomain: target.domain,
+          targetUrl: target.url,
+          domainAuthority: target.da,
+          outreachStatus: 'identified'
+        });
+        results.backlinks.push(backlink);
+      }
+
+      res.json({
+        success: true,
+        message: "Traffic content generated successfully",
+        generated: {
+          blog: results.blog ? 1 : 0,
+          socialPosts: results.socialPosts.length,
+          backlinks: results.backlinks.length
+        },
+        data: results
+      });
+    } catch (error) {
+      console.error("Traffic generation error:", error);
+      res.status(500).json({ error: "Failed to generate traffic content" });
+    }
+  });
+
   return httpServer;
 }
