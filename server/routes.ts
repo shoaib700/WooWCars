@@ -12,7 +12,7 @@ import {
 import { z } from "zod";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
-const bookingStatusSchema = z.enum(['pending', 'confirmed', 'assigned', 'in_progress', 'completed', 'cancelled']);
+const bookingStatusSchema = z.enum(['pending', 'confirmed', 'assigned', 'in_progress', 'completed', 'cancelled', 'on_hold', 'postponed']);
 const driverStatusSchema = z.enum(['available', 'busy', 'offline']);
 
 export async function registerRoutes(

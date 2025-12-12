@@ -10,7 +10,8 @@ import {
   CheckCircle2, XCircle, RefreshCw,
   Search, UserPlus, Truck, PoundSterling, Tag, Plus, Trash2,
   FileText, Check, X, AlertTriangle, Shield, LogOut,
-  Zap, Activity, TrendingUp, Play, Pause, Eye, BarChart3, Globe
+  Zap, Activity, TrendingUp, Play, Pause, Eye, BarChart3, Globe,
+  Edit2, PauseCircle, Calendar
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -44,8 +45,10 @@ import {
 
 import { useToast } from "@/hooks/use-toast";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
-import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset } from "@shared/schema";
-import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS } from "@shared/schema";
+import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset, SeoBlog, AdAccount, AdCampaign, AdCampaignMetric } from "@shared/schema";
+import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS, AD_PLATFORMS, CAMPAIGN_TYPES } from "@shared/schema";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { Textarea } from "@/components/ui/textarea";
 
 const addDriverSchema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -162,6 +165,8 @@ const statusColors: Record<string, string> = {
   in_progress: "bg-orange-500/20 text-orange-400 border-orange-500/30",
   completed: "bg-green-500/20 text-green-400 border-green-500/30",
   cancelled: "bg-red-500/20 text-red-400 border-red-500/30",
+  on_hold: "bg-orange-600/20 text-orange-300 border-orange-600/30",
+  postponed: "bg-amber-500/20 text-amber-400 border-amber-500/30",
 };
 
 const driverStatusColors: Record<string, string> = {
@@ -233,6 +238,29 @@ export default function AdminDashboard() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletingBooking, setDeletingBooking] = useState<Booking | null>(null);
   const [timerTick, setTimerTick] = useState(0);
+  const [showAmendDialog, setShowAmendDialog] = useState(false);
+  const [amendingBooking, setAmendingBooking] = useState<Booking | null>(null);
+  const [showPostponeDialog, setShowPostponeDialog] = useState(false);
+  const [postponingBooking, setPostponingBooking] = useState<Booking | null>(null);
+  const [showHoldDialog, setShowHoldDialog] = useState(false);
+  const [holdingBooking, setHoldingBooking] = useState<Booking | null>(null);
+  const [holdReason, setHoldReason] = useState("");
+  const [postponeDate, setPostponeDate] = useState<Date | undefined>(undefined);
+
+  // SEO Blog and Advertising state
+  const [showAddBlog, setShowAddBlog] = useState(false);
+  const [showAddAdAccount, setShowAddAdAccount] = useState(false);
+  const [showAddCampaign, setShowAddCampaign] = useState(false);
+  const [newBlogTitle, setNewBlogTitle] = useState("");
+  const [newBlogContent, setNewBlogContent] = useState("");
+  const [newBlogCategory, setNewBlogCategory] = useState("");
+  const [newAdPlatform, setNewAdPlatform] = useState("");
+  const [newAdAccountName, setNewAdAccountName] = useState("");
+  const [newAdAccountId, setNewAdAccountId] = useState("");
+  const [newCampaignName, setNewCampaignName] = useState("");
+  const [newCampaignType, setNewCampaignType] = useState("");
+  const [newCampaignBudget, setNewCampaignBudget] = useState("");
+  const [newCampaignKeywords, setNewCampaignKeywords] = useState("");
 
   // Timer for countdown updates
   useEffect(() => {
@@ -510,6 +538,46 @@ export default function AdminDashboard() {
     refetchInterval: 30000,
   });
 
+  const { data: seoBlogs = [], refetch: refetchSeoBlogs } = useQuery<SeoBlog[]>({
+    queryKey: ["/api/seo/blogs"],
+    queryFn: async () => {
+      const res = await fetch("/api/seo/blogs");
+      if (!res.ok) throw new Error("Failed to fetch SEO blogs");
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: adAccounts = [], refetch: refetchAdAccounts } = useQuery<AdAccount[]>({
+    queryKey: ["/api/ads/accounts"],
+    queryFn: async () => {
+      const res = await fetch("/api/ads/accounts");
+      if (!res.ok) throw new Error("Failed to fetch ad accounts");
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: adCampaigns = [], refetch: refetchAdCampaigns } = useQuery<AdCampaign[]>({
+    queryKey: ["/api/ads/campaigns"],
+    queryFn: async () => {
+      const res = await fetch("/api/ads/campaigns");
+      if (!res.ok) throw new Error("Failed to fetch ad campaigns");
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: adCampaignMetrics = [] } = useQuery<AdCampaignMetric[]>({
+    queryKey: ["/api/ads/metrics"],
+    queryFn: async () => {
+      const res = await fetch("/api/ads/metrics");
+      if (!res.ok) throw new Error("Failed to fetch ad metrics");
+      return res.json();
+    },
+    refetchInterval: 60000,
+  });
+
   // SEO Website state
   const [newWebsiteUrl, setNewWebsiteUrl] = useState("");
   const [newWebsiteName, setNewWebsiteName] = useState("");
@@ -558,6 +626,70 @@ export default function AdminDashboard() {
         description: error.message,
         variant: "destructive"
       });
+    }
+  });
+
+  const holdBookingMutation = useMutation({
+    mutationFn: async ({ id, holdReason }: { id: string; holdReason: string }) => {
+      const res = await fetch(`/api/bookings/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "on_hold", holdReason }),
+      });
+      if (!res.ok) throw new Error("Failed to put booking on hold");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      toast({ title: "Booking On Hold", description: "Booking has been placed on hold" });
+      setShowHoldDialog(false);
+      setHoldingBooking(null);
+      setHoldReason("");
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const resumeBookingMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/bookings/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "confirmed", holdReason: null }),
+      });
+      if (!res.ok) throw new Error("Failed to resume booking");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      toast({ title: "Booking Resumed", description: "Booking has been resumed from hold" });
+    },
+  });
+
+  const postponeBookingMutation = useMutation({
+    mutationFn: async ({ id, newDate, originalDate }: { id: string; newDate: Date; originalDate: Date }) => {
+      const res = await fetch(`/api/bookings/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          status: "postponed", 
+          pickupDate: newDate.toISOString(),
+          originalPickupDate: originalDate.toISOString()
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to postpone booking");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      toast({ title: "Booking Postponed", description: "Booking has been rescheduled" });
+      setShowPostponeDialog(false);
+      setPostponingBooking(null);
+      setPostponeDate(undefined);
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
 
@@ -1089,6 +1221,113 @@ export default function AdminDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/seo/websites"] });
       queryClient.invalidateQueries({ queryKey: ["/api/seo/activity"] });
       toast({ title: "SEO Running", description: "Building SEO for this website" });
+    },
+  });
+
+  const createSeoBlogMutation = useMutation({
+    mutationFn: async (data: { title: string; content: string; category: string }) => {
+      const res = await fetch("/api/seo/blogs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data,
+          slug: data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+          status: 'draft',
+          isPublished: false,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create blog");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/blogs"] });
+      setShowAddBlog(false);
+      setNewBlogTitle("");
+      setNewBlogContent("");
+      setNewBlogCategory("");
+      toast({ title: "Blog Created", description: "New blog post created as draft" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const publishSeoBlogMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/seo/blogs/${id}/publish`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to publish blog");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/blogs"] });
+      toast({ title: "Blog Published", description: "Blog post is now live" });
+    },
+  });
+
+  const deleteSeoBlogMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/seo/blogs/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete blog");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/blogs"] });
+      toast({ title: "Blog Deleted" });
+    },
+  });
+
+  const createAdAccountMutation = useMutation({
+    mutationFn: async (data: { platform: string; accountName: string; accountId?: string }) => {
+      const res = await fetch("/api/ads/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data,
+          status: 'pending',
+          isConnected: false,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create ad account");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ads/accounts"] });
+      setShowAddAdAccount(false);
+      setNewAdPlatform("");
+      setNewAdAccountName("");
+      setNewAdAccountId("");
+      toast({ title: "Ad Account Added", description: "New advertising account connected" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const createAdCampaignMutation = useMutation({
+    mutationFn: async (data: { name: string; type: string; budget: string; keywords?: string[] }) => {
+      const res = await fetch("/api/ads/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data,
+          status: 'draft',
+          isAuto: false,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create campaign");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ads/campaigns"] });
+      setShowAddCampaign(false);
+      setNewCampaignName("");
+      setNewCampaignType("");
+      setNewCampaignBudget("");
+      setNewCampaignKeywords("");
+      toast({ title: "Campaign Created", description: "New advertising campaign created" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -1982,6 +2221,94 @@ export default function AdminDashboard() {
                             >
                               <Trash2 className="w-4 h-4 mr-1" /> Delete
                             </Button>
+                          )}
+
+                          {booking.status === "on_hold" && (
+                            <Button 
+                              type="button"
+                              size="sm" 
+                              className="bg-green-600 text-white hover:bg-green-700"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                resumeBookingMutation.mutate(booking.id);
+                              }}
+                              data-testid={`button-resume-${booking.id}`}
+                            >
+                              <Play className="w-4 h-4 mr-1" /> Resume
+                            </Button>
+                          )}
+
+                          {booking.status === "postponed" && (
+                            <Button 
+                              type="button"
+                              size="sm" 
+                              className="bg-blue-600 text-white hover:bg-blue-700"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                updateStatusMutation.mutate({ id: booking.id, status: "confirmed" });
+                              }}
+                              data-testid={`button-confirm-postponed-${booking.id}`}
+                            >
+                              <CheckCircle2 className="w-4 h-4 mr-1" /> Confirm New Date
+                            </Button>
+                          )}
+
+                          {!["completed", "cancelled", "in_progress"].includes(booking.status) && (
+                            <>
+                              <Button 
+                                type="button"
+                                size="sm" 
+                                variant="outline"
+                                className="border-blue-500/30 text-blue-400 hover:bg-blue-500/20"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setEditingJob(booking);
+                                  setShowJobEdit(true);
+                                }}
+                                data-testid={`button-amend-${booking.id}`}
+                              >
+                                <Edit2 className="w-4 h-4 mr-1" /> Amend
+                              </Button>
+
+                              {booking.status !== "on_hold" && (
+                                <Button 
+                                  type="button"
+                                  size="sm" 
+                                  variant="outline"
+                                  className="border-orange-500/30 text-orange-400 hover:bg-orange-500/20"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setHoldingBooking(booking);
+                                    setShowHoldDialog(true);
+                                  }}
+                                  data-testid={`button-hold-${booking.id}`}
+                                >
+                                  <PauseCircle className="w-4 h-4 mr-1" /> Hold
+                                </Button>
+                              )}
+
+                              {booking.status !== "postponed" && (
+                                <Button 
+                                  type="button"
+                                  size="sm" 
+                                  variant="outline"
+                                  className="border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/20"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setPostponingBooking(booking);
+                                    setShowPostponeDialog(true);
+                                  }}
+                                  data-testid={`button-postpone-${booking.id}`}
+                                >
+                                  <Calendar className="w-4 h-4 mr-1" /> Postpone
+                                </Button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -3671,6 +3998,284 @@ export default function AdminDashboard() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Auto-Blog Generation Section */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-seo-blogs">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-green-400" />
+                    Auto-Blog Generator
+                  </CardTitle>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="bg-green-600 hover:bg-green-700"
+                    onClick={() => setShowAddBlog(true)}
+                    data-testid="button-add-blog"
+                  >
+                    <Plus className="w-4 h-4 mr-1" /> New Blog Post
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {seoBlogs.map(blog => (
+                    <div
+                      key={blog.id}
+                      className="bg-white/5 border border-white/10 rounded-lg p-4"
+                      data-testid={`blog-card-${blog.id}`}
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <h4 className="text-white font-medium line-clamp-2">{blog.title}</h4>
+                        <Badge className={blog.isPublished ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}>
+                          {blog.isPublished ? 'Published' : 'Draft'}
+                        </Badge>
+                      </div>
+                      {blog.category && (
+                        <Badge className="bg-blue-500/20 text-blue-400 mb-2">{blog.category}</Badge>
+                      )}
+                      <p className="text-white/60 text-sm line-clamp-2 mb-3">{blog.excerpt || blog.content?.slice(0, 100)}</p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-white/40">
+                          {blog.createdAt ? format(new Date(blog.createdAt), 'dd MMM yyyy') : ''}
+                        </span>
+                        <div className="flex gap-2">
+                          {!blog.isPublished && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-green-500/30 text-green-400 hover:bg-green-500/20 h-7 px-2"
+                              onClick={() => publishSeoBlogMutation.mutate(blog.id)}
+                              data-testid={`button-publish-blog-${blog.id}`}
+                            >
+                              <Check className="w-3 h-3" />
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="border-red-500/30 text-red-400 hover:bg-red-500/20 h-7 px-2"
+                            onClick={() => deleteSeoBlogMutation.mutate(blog.id)}
+                            data-testid={`button-delete-blog-${blog.id}`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {seoBlogs.length === 0 && (
+                    <div className="col-span-full text-center py-8 text-white/60">
+                      <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No blog posts yet. Create your first blog post.</p>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Advertising Management Section */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-ads-management">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <BarChart3 className="w-5 h-5 text-purple-400" />
+                    Advertising Accounts
+                  </CardTitle>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-purple-500/30 text-purple-400 hover:bg-purple-500/20"
+                      onClick={() => setShowAddAdAccount(true)}
+                      data-testid="button-add-ad-account"
+                    >
+                      <Plus className="w-4 h-4 mr-1" /> Connect Account
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-purple-600 hover:bg-purple-700"
+                      onClick={() => setShowAddCampaign(true)}
+                      data-testid="button-add-campaign"
+                    >
+                      <Plus className="w-4 h-4 mr-1" /> New Campaign
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Ad Accounts List */}
+                <div>
+                  <h4 className="text-white/80 text-sm font-medium mb-3">Connected Platforms</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {adAccounts.map(account => (
+                      <div
+                        key={account.id}
+                        className="bg-white/5 border border-white/10 rounded-lg p-3"
+                        data-testid={`ad-account-${account.id}`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-white font-medium text-sm">{account.accountName}</span>
+                          <Badge className={account.isConnected ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}>
+                            {account.isConnected ? 'Connected' : 'Pending'}
+                          </Badge>
+                        </div>
+                        <div className="text-xs text-white/60">{account.platform?.replace('_', ' ').toUpperCase()}</div>
+                        {account.totalImpressions && (
+                          <div className="mt-2 text-xs">
+                            <span className="text-white/40">Impressions: </span>
+                            <span className="text-white/80">{account.totalImpressions?.toLocaleString()}</span>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {adAccounts.length === 0 && (
+                      <div className="col-span-full text-center py-4 text-white/60">
+                        <p className="text-sm">No ad accounts connected yet</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Campaigns List */}
+                <div>
+                  <h4 className="text-white/80 text-sm font-medium mb-3">Active Campaigns</h4>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-white/60 border-b border-white/10">
+                          <th className="text-left py-2 px-3">Campaign</th>
+                          <th className="text-left py-2 px-3">Type</th>
+                          <th className="text-left py-2 px-3">Budget</th>
+                          <th className="text-left py-2 px-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {adCampaigns.map(campaign => (
+                          <tr key={campaign.id} className="border-b border-white/5" data-testid={`campaign-row-${campaign.id}`}>
+                            <td className="py-3 px-3">
+                              <span className="text-white font-medium">{campaign.name}</span>
+                            </td>
+                            <td className="py-3 px-3">
+                              <Badge className="bg-white/10 text-white/80">{campaign.type}</Badge>
+                            </td>
+                            <td className="py-3 px-3 text-white/80">
+                              £{parseFloat(campaign.budget || '0').toFixed(2)}
+                            </td>
+                            <td className="py-3 px-3">
+                              <Badge className={`${
+                                campaign.status === 'active' ? 'bg-green-500/20 text-green-400' :
+                                campaign.status === 'paused' ? 'bg-yellow-500/20 text-yellow-400' :
+                                'bg-gray-500/20 text-gray-400'
+                              }`}>
+                                {campaign.status}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {adCampaigns.length === 0 && (
+                      <div className="text-center py-8 text-white/60">
+                        <BarChart3 className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                        <p>No campaigns created yet</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Performance Charts Section */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-performance-dashboard">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-blue-400" />
+                  Performance Dashboard
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+                  <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                    <div className="text-white/60 text-sm">Total Impressions</div>
+                    <div className="text-2xl font-bold text-white">
+                      {adCampaignMetrics.reduce((sum, m) => sum + (m.impressions || 0), 0).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                    <div className="text-white/60 text-sm">Total Clicks</div>
+                    <div className="text-2xl font-bold text-white">
+                      {adCampaignMetrics.reduce((sum, m) => sum + (m.clicks || 0), 0).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                    <div className="text-white/60 text-sm">Avg. CPC</div>
+                    <div className="text-2xl font-bold text-white">
+                      £{(adCampaignMetrics.length > 0 
+                        ? adCampaignMetrics.reduce((sum, m) => sum + parseFloat(m.cpc || '0'), 0) / adCampaignMetrics.length 
+                        : 0
+                      ).toFixed(2)}
+                    </div>
+                  </div>
+                </div>
+
+                {adCampaignMetrics.length > 0 ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                      <h4 className="text-white/80 text-sm font-medium mb-4">Impressions Over Time</h4>
+                      <div className="h-64">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={adCampaignMetrics.slice(-30).map(m => ({
+                            date: m.date ? format(new Date(m.date), 'dd/MM') : '',
+                            impressions: m.impressions || 0,
+                          }))}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                            <XAxis dataKey="date" stroke="#666" fontSize={12} />
+                            <YAxis stroke="#666" fontSize={12} />
+                            <Tooltip 
+                              contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #333' }}
+                              labelStyle={{ color: '#fff' }}
+                            />
+                            <Line type="monotone" dataKey="impressions" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                    <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                      <h4 className="text-white/80 text-sm font-medium mb-4">Clicks Over Time</h4>
+                      <div className="h-64">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={adCampaignMetrics.slice(-30).map(m => ({
+                            date: m.date ? format(new Date(m.date), 'dd/MM') : '',
+                            clicks: m.clicks || 0,
+                          }))}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                            <XAxis dataKey="date" stroke="#666" fontSize={12} />
+                            <YAxis stroke="#666" fontSize={12} />
+                            <Tooltip 
+                              contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #333' }}
+                              labelStyle={{ color: '#fff' }}
+                            />
+                            <Line type="monotone" dataKey="clicks" stroke="#22c55e" strokeWidth={2} dot={false} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-12 text-white/60">
+                    <TrendingUp className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No performance data available yet</p>
+                    <p className="text-sm mt-2">Connect ad accounts and run campaigns to see metrics</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
 
@@ -4463,6 +5068,417 @@ export default function AdminDashboard() {
                 >
                   <Trash2 className="w-4 h-4 mr-1" />
                   {deleteBookingMutation.isPending ? "Deleting..." : "Delete Permanently"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showHoldDialog} onOpenChange={(open) => {
+          setShowHoldDialog(open);
+          if (!open) {
+            setHoldingBooking(null);
+            setHoldReason("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="text-orange-400">Put Booking On Hold</DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <p className="text-white/80">
+                Booking <span className="font-bold text-primary">{holdingBooking?.bookingRef}</span> will be placed on hold.
+              </p>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Reason for hold</label>
+                <Input
+                  value={holdReason}
+                  onChange={(e) => setHoldReason(e.target.value)}
+                  placeholder="Enter reason for putting this booking on hold..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-hold-reason"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button 
+                  type="button"
+                  variant="outline" 
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowHoldDialog(false);
+                    setHoldingBooking(null);
+                    setHoldReason("");
+                  }}
+                  data-testid="button-cancel-hold"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="button"
+                  className="bg-orange-600 text-white hover:bg-orange-700"
+                  onClick={() => {
+                    if (holdingBooking) {
+                      holdBookingMutation.mutate({ id: holdingBooking.id, holdReason });
+                    }
+                  }}
+                  disabled={holdBookingMutation.isPending || !holdReason.trim()}
+                  data-testid="button-confirm-hold"
+                >
+                  <PauseCircle className="w-4 h-4 mr-1" />
+                  {holdBookingMutation.isPending ? "Processing..." : "Put On Hold"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showPostponeDialog} onOpenChange={(open) => {
+          setShowPostponeDialog(open);
+          if (!open) {
+            setPostponingBooking(null);
+            setPostponeDate(undefined);
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="text-yellow-400">Postpone Booking</DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <p className="text-white/80">
+                Reschedule booking <span className="font-bold text-primary">{postponingBooking?.bookingRef}</span>
+              </p>
+              {postponingBooking && (
+                <p className="text-sm text-white/60">
+                  Current date: {format(new Date(postponingBooking.pickupDate), "dd/MM/yyyy HH:mm")}
+                </p>
+              )}
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">New pickup date and time</label>
+                <Input
+                  type="datetime-local"
+                  value={postponeDate ? format(postponeDate, "yyyy-MM-dd'T'HH:mm") : ""}
+                  onChange={(e) => setPostponeDate(e.target.value ? new Date(e.target.value) : undefined)}
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-postpone-date"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button 
+                  type="button"
+                  variant="outline" 
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowPostponeDialog(false);
+                    setPostponingBooking(null);
+                    setPostponeDate(undefined);
+                  }}
+                  data-testid="button-cancel-postpone"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="button"
+                  className="bg-yellow-600 text-white hover:bg-yellow-700"
+                  onClick={() => {
+                    if (postponingBooking && postponeDate) {
+                      postponeBookingMutation.mutate({ 
+                        id: postponingBooking.id, 
+                        newDate: postponeDate,
+                        originalDate: new Date(postponingBooking.pickupDate)
+                      });
+                    }
+                  }}
+                  disabled={postponeBookingMutation.isPending || !postponeDate}
+                  data-testid="button-confirm-postpone"
+                >
+                  <Calendar className="w-4 h-4 mr-1" />
+                  {postponeBookingMutation.isPending ? "Processing..." : "Postpone Booking"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Blog Dialog */}
+        <Dialog open={showAddBlog} onOpenChange={(open) => {
+          setShowAddBlog(open);
+          if (!open) {
+            setNewBlogTitle("");
+            setNewBlogContent("");
+            setNewBlogCategory("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-green-400" />
+                Create New Blog Post
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Title *</label>
+                <Input
+                  value={newBlogTitle}
+                  onChange={(e) => setNewBlogTitle(e.target.value)}
+                  placeholder="Enter blog post title..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-blog-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Category</label>
+                <Select value={newBlogCategory} onValueChange={setNewBlogCategory}>
+                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-blog-category">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                    <SelectItem value="transport">Transport</SelectItem>
+                    <SelectItem value="travel">Travel</SelectItem>
+                    <SelectItem value="london">London</SelectItem>
+                    <SelectItem value="airport">Airport</SelectItem>
+                    <SelectItem value="business">Business</SelectItem>
+                    <SelectItem value="tips">Tips & Guides</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Content *</label>
+                <Textarea
+                  value={newBlogContent}
+                  onChange={(e) => setNewBlogContent(e.target.value)}
+                  placeholder="Write your blog post content..."
+                  className="bg-white/5 border-white/10 min-h-[200px]"
+                  data-testid="input-blog-content"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowAddBlog(false);
+                    setNewBlogTitle("");
+                    setNewBlogContent("");
+                    setNewBlogCategory("");
+                  }}
+                  data-testid="button-cancel-blog"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-green-600 text-white hover:bg-green-700"
+                  onClick={() => {
+                    if (newBlogTitle && newBlogContent) {
+                      createSeoBlogMutation.mutate({
+                        title: newBlogTitle,
+                        content: newBlogContent,
+                        category: newBlogCategory,
+                      });
+                    }
+                  }}
+                  disabled={createSeoBlogMutation.isPending || !newBlogTitle || !newBlogContent}
+                  data-testid="button-create-blog"
+                >
+                  <FileText className="w-4 h-4 mr-1" />
+                  {createSeoBlogMutation.isPending ? "Creating..." : "Create Blog Post"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Ad Account Dialog */}
+        <Dialog open={showAddAdAccount} onOpenChange={(open) => {
+          setShowAddAdAccount(open);
+          if (!open) {
+            setNewAdPlatform("");
+            setNewAdAccountName("");
+            setNewAdAccountId("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-purple-400" />
+                Connect Ad Account
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Platform *</label>
+                <Select value={newAdPlatform} onValueChange={setNewAdPlatform}>
+                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-ad-platform">
+                    <SelectValue placeholder="Select platform" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                    {AD_PLATFORMS.map(platform => (
+                      <SelectItem key={platform} value={platform}>
+                        {platform.replace('_', ' ').toUpperCase()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Account Name *</label>
+                <Input
+                  value={newAdAccountName}
+                  onChange={(e) => setNewAdAccountName(e.target.value)}
+                  placeholder="Enter account name..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-ad-account-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Account ID (optional)</label>
+                <Input
+                  value={newAdAccountId}
+                  onChange={(e) => setNewAdAccountId(e.target.value)}
+                  placeholder="Enter account ID..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-ad-account-id"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowAddAdAccount(false);
+                    setNewAdPlatform("");
+                    setNewAdAccountName("");
+                    setNewAdAccountId("");
+                  }}
+                  data-testid="button-cancel-ad-account"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-purple-600 text-white hover:bg-purple-700"
+                  onClick={() => {
+                    if (newAdPlatform && newAdAccountName) {
+                      createAdAccountMutation.mutate({
+                        platform: newAdPlatform,
+                        accountName: newAdAccountName,
+                        accountId: newAdAccountId || undefined,
+                      });
+                    }
+                  }}
+                  disabled={createAdAccountMutation.isPending || !newAdPlatform || !newAdAccountName}
+                  data-testid="button-create-ad-account"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  {createAdAccountMutation.isPending ? "Connecting..." : "Connect Account"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Campaign Dialog */}
+        <Dialog open={showAddCampaign} onOpenChange={(open) => {
+          setShowAddCampaign(open);
+          if (!open) {
+            setNewCampaignName("");
+            setNewCampaignType("");
+            setNewCampaignBudget("");
+            setNewCampaignKeywords("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-blue-400" />
+                Create New Campaign
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Campaign Name *</label>
+                <Input
+                  value={newCampaignName}
+                  onChange={(e) => setNewCampaignName(e.target.value)}
+                  placeholder="Enter campaign name..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-campaign-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Campaign Type *</label>
+                <Select value={newCampaignType} onValueChange={setNewCampaignType}>
+                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-campaign-type">
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                    {CAMPAIGN_TYPES.map(type => (
+                      <SelectItem key={type} value={type}>
+                        {type.charAt(0).toUpperCase() + type.slice(1).replace('_', ' ')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Budget (£) *</label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={newCampaignBudget}
+                  onChange={(e) => setNewCampaignBudget(e.target.value)}
+                  placeholder="0.00"
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-campaign-budget"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Keywords (comma separated)</label>
+                <Input
+                  value={newCampaignKeywords}
+                  onChange={(e) => setNewCampaignKeywords(e.target.value)}
+                  placeholder="airport transfer, london taxi, heathrow..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-campaign-keywords"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowAddCampaign(false);
+                    setNewCampaignName("");
+                    setNewCampaignType("");
+                    setNewCampaignBudget("");
+                    setNewCampaignKeywords("");
+                  }}
+                  data-testid="button-cancel-campaign"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-blue-600 text-white hover:bg-blue-700"
+                  onClick={() => {
+                    if (newCampaignName && newCampaignType && newCampaignBudget) {
+                      createAdCampaignMutation.mutate({
+                        name: newCampaignName,
+                        type: newCampaignType,
+                        budget: newCampaignBudget,
+                        keywords: newCampaignKeywords ? newCampaignKeywords.split(',').map(k => k.trim()) : undefined,
+                      });
+                    }
+                  }}
+                  disabled={createAdCampaignMutation.isPending || !newCampaignName || !newCampaignType || !newCampaignBudget}
+                  data-testid="button-create-campaign"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  {createAdCampaignMutation.isPending ? "Creating..." : "Create Campaign"}
                 </Button>
               </div>
             </div>
