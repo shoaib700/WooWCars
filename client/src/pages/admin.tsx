@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, differenceInSeconds, startOfDay, addDays, endOfDay } from "date-fns";
 import { 
   Car, Users, Clock, MapPin, Phone, Mail, Plane, 
   CheckCircle2, XCircle, RefreshCw,
@@ -228,6 +228,19 @@ export default function AdminDashboard() {
   const [editingJob, setEditingJob] = useState<Booking | null>(null);
   const [showCreateBooking, setShowCreateBooking] = useState(false);
   const [generatedPaymentLink, setGeneratedPaymentLink] = useState<string | null>(null);
+  const [showAssignDriver, setShowAssignDriver] = useState(false);
+  const [assigningBooking, setAssigningBooking] = useState<Booking | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletingBooking, setDeletingBooking] = useState<Booking | null>(null);
+  const [timerTick, setTimerTick] = useState(0);
+
+  // Timer for countdown updates
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimerTick(t => t + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   const driverForm = useForm<z.infer<typeof addDriverSchema>>({
     resolver: zodResolver(addDriverSchema),
@@ -628,6 +641,11 @@ export default function AdminDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/drivers"] });
       toast({ title: "Driver Assigned", description: "Driver has been assigned to this booking" });
       setSelectedBooking(null);
+      setShowAssignDriver(false);
+      setAssigningBooking(null);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to assign driver", variant: "destructive" });
     },
   });
 
@@ -673,6 +691,28 @@ export default function AdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/drivers"] });
       toast({ title: "Driver Deleted" });
+    },
+  });
+
+  const deleteBookingMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/bookings/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to delete booking");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      toast({ title: "Booking Deleted", description: "The booking has been permanently removed" });
+      setShowDeleteConfirm(false);
+      setDeletingBooking(null);
+      setShowJobEdit(false);
+      setEditingJob(null);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to delete booking", variant: "destructive" });
     },
   });
 
@@ -1087,6 +1127,63 @@ export default function AdminDashboard() {
     return expiry && (expiry.status === 'expired' || expiry.status === 'expiring_soon');
   }).length;
 
+  // Uncovered bookings calculations (bookings without driver assigned)
+  const uncoveredBookingsData = useMemo(() => {
+    const now = new Date();
+    const today = startOfDay(now);
+    const tomorrow = addDays(today, 1);
+    const dayAfterTomorrow = addDays(today, 2);
+    const day3 = addDays(today, 3);
+
+    const activeStatuses = ['pending', 'confirmed'];
+    const uncoveredBookings = bookings.filter(b => 
+      activeStatuses.includes(b.status || '') && !b.driverId
+    );
+
+    const uncoveredToday = uncoveredBookings.filter(b => {
+      const pickupTime = new Date(b.pickupDate);
+      return pickupTime >= today && pickupTime < tomorrow;
+    });
+
+    const uncoveredTomorrow = uncoveredBookings.filter(b => {
+      const pickupTime = new Date(b.pickupDate);
+      return pickupTime >= tomorrow && pickupTime < dayAfterTomorrow;
+    });
+
+    const uncoveredDay3 = uncoveredBookings.filter(b => {
+      const pickupTime = new Date(b.pickupDate);
+      return pickupTime >= dayAfterTomorrow && pickupTime < day3;
+    });
+
+    // Find the next upcoming booking
+    const upcomingBookings = bookings
+      .filter(b => !['completed', 'cancelled'].includes(b.status || '') && new Date(b.pickupDate) > now)
+      .sort((a, b) => new Date(a.pickupDate).getTime() - new Date(b.pickupDate).getTime());
+    
+    const nextBooking = upcomingBookings[0] || null;
+    
+    let countdown = { hours: 0, minutes: 0, seconds: 0, total: 0 };
+    if (nextBooking) {
+      const diff = differenceInSeconds(new Date(nextBooking.pickupDate), now);
+      if (diff > 0) {
+        countdown = {
+          hours: Math.floor(diff / 3600),
+          minutes: Math.floor((diff % 3600) / 60),
+          seconds: diff % 60,
+          total: diff
+        };
+      }
+    }
+
+    return {
+      uncoveredToday,
+      uncoveredTomorrow,
+      uncoveredDay3,
+      nextBooking,
+      countdown
+    };
+  }, [bookings, timerTick]);
+
   const refreshAll = () => {
     refetchBookings();
     refetchDrivers();
@@ -1487,6 +1584,147 @@ export default function AdminDashboard() {
               );
             })()}
 
+            {/* Next Upcoming Booking Timer */}
+            {uncoveredBookingsData.nextBooking && (
+              <Card className="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border-blue-500/30" data-testid="card-next-booking-timer">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center">
+                        <Clock className="w-6 h-6 text-blue-400" />
+                      </div>
+                      <div>
+                        <div className="text-sm text-blue-400/70 font-medium">NEXT BOOKING</div>
+                        <div className="text-white font-bold">{uncoveredBookingsData.nextBooking.bookingRef}</div>
+                        <div className="text-xs text-white/60">
+                          {format(new Date(uncoveredBookingsData.nextBooking.pickupDate), "PPp")}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-blue-400/70 mb-1">TIME LEFT</div>
+                      <div className="font-mono text-2xl font-bold text-blue-400" data-testid="text-countdown">
+                        {String(uncoveredBookingsData.countdown.hours).padStart(2, '0')}:
+                        {String(uncoveredBookingsData.countdown.minutes).padStart(2, '0')}:
+                        {String(uncoveredBookingsData.countdown.seconds).padStart(2, '0')}
+                      </div>
+                      <Badge className={uncoveredBookingsData.nextBooking.driverId ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}>
+                        {uncoveredBookingsData.nextBooking.driverId ? 'ASSIGNED' : 'UNASSIGNED'}
+                      </Badge>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Uncovered Bookings Tabs */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Uncovered Today */}
+              <Card className={`border ${uncoveredBookingsData.uncoveredToday.length > 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-white/5 border-white/10'}`} data-testid="card-uncovered-today">
+                <CardHeader className="pb-2">
+                  <CardTitle className={`text-sm font-medium flex items-center gap-2 ${uncoveredBookingsData.uncoveredToday.length > 0 ? 'text-red-400' : 'text-white/60'}`}>
+                    <AlertTriangle className="w-4 h-4" />
+                    Uncovered Today ({uncoveredBookingsData.uncoveredToday.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-40 overflow-y-auto">
+                  {uncoveredBookingsData.uncoveredToday.length === 0 ? (
+                    <p className="text-white/40 text-xs text-center py-2">All bookings covered</p>
+                  ) : (
+                    uncoveredBookingsData.uncoveredToday.map(booking => (
+                      <div 
+                        key={booking.id}
+                        className="p-2 bg-white/5 rounded text-sm cursor-pointer hover:bg-white/10"
+                        onClick={() => {
+                          setAssigningBooking(booking);
+                          setShowAssignDriver(true);
+                        }}
+                        data-testid={`uncovered-today-${booking.id}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-primary text-xs">{booking.bookingRef}</span>
+                          <span className="text-xs text-white/60">
+                            {format(new Date(booking.pickupDate), "HH:mm")}
+                          </span>
+                        </div>
+                        <div className="text-xs text-white/50 truncate">{booking.pickupAddress}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Uncovered Tomorrow */}
+              <Card className={`border ${uncoveredBookingsData.uncoveredTomorrow.length > 0 ? 'bg-amber-500/10 border-amber-500/30' : 'bg-white/5 border-white/10'}`} data-testid="card-uncovered-tomorrow">
+                <CardHeader className="pb-2">
+                  <CardTitle className={`text-sm font-medium flex items-center gap-2 ${uncoveredBookingsData.uncoveredTomorrow.length > 0 ? 'text-amber-400' : 'text-white/60'}`}>
+                    <Clock className="w-4 h-4" />
+                    Uncovered Tomorrow ({uncoveredBookingsData.uncoveredTomorrow.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-40 overflow-y-auto">
+                  {uncoveredBookingsData.uncoveredTomorrow.length === 0 ? (
+                    <p className="text-white/40 text-xs text-center py-2">All bookings covered</p>
+                  ) : (
+                    uncoveredBookingsData.uncoveredTomorrow.map(booking => (
+                      <div 
+                        key={booking.id}
+                        className="p-2 bg-white/5 rounded text-sm cursor-pointer hover:bg-white/10"
+                        onClick={() => {
+                          setAssigningBooking(booking);
+                          setShowAssignDriver(true);
+                        }}
+                        data-testid={`uncovered-tomorrow-${booking.id}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-primary text-xs">{booking.bookingRef}</span>
+                          <span className="text-xs text-white/60">
+                            {format(new Date(booking.pickupDate), "HH:mm")}
+                          </span>
+                        </div>
+                        <div className="text-xs text-white/50 truncate">{booking.pickupAddress}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Uncovered Day 3 */}
+              <Card className={`border ${uncoveredBookingsData.uncoveredDay3.length > 0 ? 'bg-yellow-500/10 border-yellow-500/30' : 'bg-white/5 border-white/10'}`} data-testid="card-uncovered-day3">
+                <CardHeader className="pb-2">
+                  <CardTitle className={`text-sm font-medium flex items-center gap-2 ${uncoveredBookingsData.uncoveredDay3.length > 0 ? 'text-yellow-400' : 'text-white/60'}`}>
+                    <Clock className="w-4 h-4" />
+                    Uncovered Day 3 ({uncoveredBookingsData.uncoveredDay3.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-40 overflow-y-auto">
+                  {uncoveredBookingsData.uncoveredDay3.length === 0 ? (
+                    <p className="text-white/40 text-xs text-center py-2">All bookings covered</p>
+                  ) : (
+                    uncoveredBookingsData.uncoveredDay3.map(booking => (
+                      <div 
+                        key={booking.id}
+                        className="p-2 bg-white/5 rounded text-sm cursor-pointer hover:bg-white/10"
+                        onClick={() => {
+                          setAssigningBooking(booking);
+                          setShowAssignDriver(true);
+                        }}
+                        data-testid={`uncovered-day3-${booking.id}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-primary text-xs">{booking.bookingRef}</span>
+                          <span className="text-xs text-white/60">
+                            {format(new Date(booking.pickupDate), "HH:mm")}
+                          </span>
+                        </div>
+                        <div className="text-xs text-white/50 truncate">{booking.pickupAddress}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
             {/* Search and Filters */}
             <div className="flex flex-col sm:flex-row gap-4">
               <div className="relative flex-1">
@@ -1680,51 +1918,20 @@ export default function AdminDashboard() {
                           )}
                           
                           {booking.status === "confirmed" && (
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button 
-                                  type="button"
-                                  size="sm" 
-                                  className="bg-primary text-black hover:bg-primary/90"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedBooking(booking);
-                                  }}
-                                  data-testid={`button-assign-${booking.id}`}
-                                >
-                                  <UserPlus className="w-4 h-4 mr-1" /> Assign Driver
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
-                                <DialogHeader>
-                                  <DialogTitle>Assign Driver to {booking.bookingRef}</DialogTitle>
-                                </DialogHeader>
-                                <div className="space-y-3 mt-4">
-                                  {availableDrivers.length === 0 ? (
-                                    <p className="text-white/60 text-center py-4">No available drivers</p>
-                                  ) : (
-                                    availableDrivers.map((driver) => (
-                                      <div 
-                                        key={driver.id}
-                                        className="flex items-center justify-between p-3 rounded-lg bg-white/5 hover:bg-white/10 cursor-pointer"
-                                        onClick={() => assignDriverMutation.mutate({ bookingId: booking.id, driverId: driver.id })}
-                                        data-testid={`button-select-driver-${driver.id}`}
-                                      >
-                                        <div>
-                                          <div className="font-medium">{driver.name}</div>
-                                          <div className="text-sm text-white/60">
-                                            {driver.vehicleType} • {driver.vehiclePlate}
-                                          </div>
-                                        </div>
-                                        <Badge className={driverStatusColors[driver.status || "available"]}>
-                                          {driver.status}
-                                        </Badge>
-                                      </div>
-                                    ))
-                                  )}
-                                </div>
-                              </DialogContent>
-                            </Dialog>
+                            <Button 
+                              type="button"
+                              size="sm" 
+                              className="bg-primary text-black hover:bg-primary/90"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setAssigningBooking(booking);
+                                setShowAssignDriver(true);
+                              }}
+                              data-testid={`button-assign-${booking.id}`}
+                            >
+                              <UserPlus className="w-4 h-4 mr-1" /> Assign Driver
+                            </Button>
                           )}
 
                           {booking.status === "assigned" && (
@@ -1756,6 +1963,24 @@ export default function AdminDashboard() {
                               data-testid={`button-complete-${booking.id}`}
                             >
                               <CheckCircle2 className="w-4 h-4 mr-1" /> Complete
+                            </Button>
+                          )}
+
+                          {(booking.status === "completed" || booking.status === "cancelled") && (
+                            <Button 
+                              type="button"
+                              size="sm" 
+                              variant="outline"
+                              className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setDeletingBooking(booking);
+                                setShowDeleteConfirm(true);
+                              }}
+                              data-testid={`button-delete-${booking.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 mr-1" /> Delete
                             </Button>
                           )}
                         </div>
@@ -4153,6 +4378,94 @@ export default function AdminDashboard() {
                 </div>
               </form>
             </Form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Controlled Assign Driver Dialog */}
+        <Dialog open={showAssignDriver} onOpenChange={(open) => {
+          setShowAssignDriver(open);
+          if (!open) setAssigningBooking(null);
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle>Assign Driver to {assigningBooking?.bookingRef}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 mt-4">
+              {availableDrivers.length === 0 ? (
+                <p className="text-white/60 text-center py-4">No available drivers</p>
+              ) : (
+                availableDrivers.map((driver) => (
+                  <div 
+                    key={driver.id}
+                    className="flex items-center justify-between p-3 rounded-lg bg-white/5 hover:bg-white/10 cursor-pointer"
+                    onClick={() => {
+                      if (assigningBooking) {
+                        assignDriverMutation.mutate({ bookingId: assigningBooking.id, driverId: driver.id });
+                      }
+                    }}
+                    data-testid={`dialog-select-driver-${driver.id}`}
+                  >
+                    <div>
+                      <div className="font-medium">{driver.name}</div>
+                      <div className="text-sm text-white/60">
+                        {driver.vehicleType} • {driver.vehiclePlate}
+                      </div>
+                    </div>
+                    <Badge className={driverStatusColors[driver.status || "available"]}>
+                      {driver.status}
+                    </Badge>
+                  </div>
+                ))
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Booking Confirmation Dialog */}
+        <Dialog open={showDeleteConfirm} onOpenChange={(open) => {
+          setShowDeleteConfirm(open);
+          if (!open) setDeletingBooking(null);
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="text-red-400">Delete Booking</DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <p className="text-white/80">
+                Are you sure you want to permanently delete booking <span className="font-bold text-primary">{deletingBooking?.bookingRef}</span>?
+              </p>
+              <p className="text-white/60 text-sm">
+                This action cannot be undone. The booking record will be permanently removed.
+              </p>
+              <div className="flex gap-3 justify-end">
+                <Button 
+                  type="button"
+                  variant="outline" 
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowDeleteConfirm(false);
+                    setDeletingBooking(null);
+                  }}
+                  data-testid="button-cancel-delete"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="button"
+                  className="bg-red-600 text-white hover:bg-red-700"
+                  onClick={() => {
+                    if (deletingBooking) {
+                      deleteBookingMutation.mutate(deletingBooking.id);
+                    }
+                  }}
+                  disabled={deleteBookingMutation.isPending}
+                  data-testid="button-confirm-delete"
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  {deleteBookingMutation.isPending ? "Deleting..." : "Delete Permanently"}
+                </Button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
       </div>

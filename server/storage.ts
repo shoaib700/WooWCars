@@ -275,6 +275,13 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Can only delete completed or cancelled bookings');
     }
     
+    // Release driver if assigned (cascade driver status)
+    if (booking.driverId) {
+      await db.update(drivers)
+        .set({ status: 'available' })
+        .where(eq(drivers.id, booking.driverId));
+    }
+    
     await db.delete(bookings).where(eq(bookings.id, id));
     return true;
   }
