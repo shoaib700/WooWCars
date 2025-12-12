@@ -299,6 +299,10 @@ export default function AdminDashboard() {
   const [showGenerateImage, setShowGenerateImage] = useState(false);
   const [newImagePrompt, setNewImagePrompt] = useState("");
   const [newImagePurpose, setNewImagePurpose] = useState("ad");
+  // Double confirmation for chargeable actions
+  const [confirmCampaignStep, setConfirmCampaignStep] = useState(0); // 0=form, 1=first confirm, 2=final confirm
+  const [confirmImageStep, setConfirmImageStep] = useState(0);
+  const [confirmOptimizeStep, setConfirmOptimizeStep] = useState(0);
 
   // Timer for countdown updates
   useEffect(() => {
@@ -5261,22 +5265,40 @@ export default function AdminDashboard() {
                       <div>
                         <h4 className="text-white font-medium">Run AI Optimization</h4>
                         <p className="text-white/60 text-sm">Analyze and improve content performance</p>
+                        <p className="text-amber-400 text-xs mt-1 flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          Chargeable: ~$0.05-$0.20 per run
+                        </p>
                       </div>
-                      <Button
-                        type="button"
-                        className="bg-blue-500 text-white hover:bg-blue-600"
-                        onClick={() => runOptimizationMutation.mutate()}
-                        disabled={runOptimizationMutation.isPending}
-                        data-testid="button-run-optimization"
-                      >
-                        {runOptimizationMutation.isPending ? (
-                          <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                        ) : (
+                      {confirmOptimizeStep === 0 ? (
+                        <Button type="button" className="bg-amber-500 text-black hover:bg-amber-600" onClick={() => setConfirmOptimizeStep(1)} disabled={runOptimizationMutation.isPending} data-testid="button-run-optimization">
                           <Zap className="w-4 h-4 mr-2" />
-                        )}
-                        {runOptimizationMutation.isPending ? "Running..." : "Run Now"}
-                      </Button>
+                          Run Now (Chargeable)
+                        </Button>
+                      ) : confirmOptimizeStep === 1 ? (
+                        <div className="flex gap-2">
+                          <Button type="button" variant="outline" className="border-white/20 text-white/60" onClick={() => setConfirmOptimizeStep(0)}>Cancel</Button>
+                          <Button type="button" className="bg-amber-500 text-black hover:bg-amber-600" onClick={() => setConfirmOptimizeStep(2)}>
+                            Yes, I Understand
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <Button type="button" variant="outline" className="border-white/20 text-white/60" onClick={() => setConfirmOptimizeStep(0)}>Cancel</Button>
+                          <Button type="button" className="bg-red-500 text-white hover:bg-red-600" onClick={() => { runOptimizationMutation.mutate("performance_analysis"); setConfirmOptimizeStep(0); }} disabled={runOptimizationMutation.isPending}>
+                            {runOptimizationMutation.isPending ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
+                            {runOptimizationMutation.isPending ? "Running..." : "CONFIRM & RUN"}
+                          </Button>
+                        </div>
+                      )}
                     </div>
+                    {confirmOptimizeStep > 0 && (
+                      <div className={`rounded-lg p-3 mb-3 ${confirmOptimizeStep === 2 ? 'bg-red-500/20 border-2 border-red-500' : 'bg-amber-500/10 border border-amber-500/30'}`}>
+                        <p className={`text-sm font-medium ${confirmOptimizeStep === 2 ? 'text-red-400' : 'text-amber-400'}`}>
+                          {confirmOptimizeStep === 1 ? "⚠️ First Confirmation: This will charge your OpenAI account" : "🚨 FINAL CONFIRMATION: Your OpenAI account WILL be charged"}
+                        </p>
+                      </div>
+                    )}
                     {aiOptimizationRuns.length > 0 && (
                       <p className="text-white/40 text-xs">
                         Last run: {aiOptimizationRuns[0]?.startedAt ? format(new Date(aiOptimizationRuns[0].startedAt), "dd/MM/yyyy HH:mm") : "Never"}
@@ -5562,182 +5584,186 @@ export default function AdminDashboard() {
           </TabsContent>
         </Tabs>
 
-        {/* Generate Campaign Dialog */}
-        <Dialog open={showGenerateCampaign} onOpenChange={setShowGenerateCampaign}>
+        {/* Generate Campaign Dialog - Double Confirmation */}
+        <Dialog open={showGenerateCampaign} onOpenChange={(open) => {
+          setShowGenerateCampaign(open);
+          if (!open) setConfirmCampaignStep(0);
+        }}>
           <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Brain className="w-5 h-5 text-purple-400" />
                 Generate AI Campaign
+                {confirmCampaignStep > 0 && (
+                  <Badge variant="outline" className="bg-red-500/20 text-red-400 border-red-500/30 ml-2">
+                    CHARGEABLE
+                  </Badge>
+                )}
               </DialogTitle>
             </DialogHeader>
             <div className="mt-4 space-y-4">
-              <div className="space-y-2">
-                <label className="text-sm text-white/60">Website URL *</label>
-                <Input
-                  value={generateCampaignUrl}
-                  onChange={(e) => setGenerateCampaignUrl(e.target.value)}
-                  placeholder="https://example.com"
-                  className="bg-white/5 border-white/10"
-                  data-testid="input-campaign-url"
-                />
-              </div>
-              <div className="space-y-3">
-                <label className="text-sm text-white/60">Content Types</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={aiGenerateBlogs}
-                      onChange={(e) => setAiGenerateBlogs(e.target.checked)}
-                      className="rounded"
-                      data-testid="checkbox-generate-blogs"
+              {confirmCampaignStep === 0 && (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-sm text-white/60">Website URL *</label>
+                    <Input
+                      value={generateCampaignUrl}
+                      onChange={(e) => setGenerateCampaignUrl(e.target.value)}
+                      placeholder="https://example.com"
+                      className="bg-white/5 border-white/10"
+                      data-testid="input-campaign-url"
                     />
-                    <span className="text-white/80 text-sm">Generate Blogs</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={aiGenerateAds}
-                      onChange={(e) => setAiGenerateAds(e.target.checked)}
-                      className="rounded"
-                      data-testid="checkbox-generate-ads"
-                    />
-                    <span className="text-white/80 text-sm">Generate Ads</span>
+                  <div className="space-y-3">
+                    <label className="text-sm text-white/60">Content Types</label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" checked={aiGenerateBlogs} onChange={(e) => setAiGenerateBlogs(e.target.checked)} className="rounded" data-testid="checkbox-generate-blogs" />
+                        <span className="text-white/80 text-sm">Generate Blogs (~$0.05)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" checked={aiGenerateAds} onChange={(e) => setAiGenerateAds(e.target.checked)} className="rounded" data-testid="checkbox-generate-ads" />
+                        <span className="text-white/80 text-sm">Generate Ads (~$0.10)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" checked={aiGenerateSocial} onChange={(e) => setAiGenerateSocial(e.target.checked)} className="rounded" data-testid="checkbox-generate-social" />
+                        <span className="text-white/80 text-sm">Generate Social (~$0.04)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" checked={aiGenerateImages} onChange={(e) => setAiGenerateImages(e.target.checked)} className="rounded" data-testid="checkbox-generate-images" />
+                        <span className="text-white/80 text-sm">Generate Images (~$0.24)</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={aiGenerateSocial}
-                      onChange={(e) => setAiGenerateSocial(e.target.checked)}
-                      className="rounded"
-                      data-testid="checkbox-generate-social"
-                    />
-                    <span className="text-white/80 text-sm">Generate Social</span>
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
+                    <p className="text-amber-400 text-sm flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4" />
+                      This action will charge your OpenAI account approximately $0.05-$0.50
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={aiGenerateImages}
-                      onChange={(e) => setAiGenerateImages(e.target.checked)}
-                      className="rounded"
-                      data-testid="checkbox-generate-images"
-                    />
-                    <span className="text-white/80 text-sm">Generate Images</span>
+                </>
+              )}
+              {confirmCampaignStep === 1 && (
+                <div className="space-y-4">
+                  <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-center">
+                    <AlertTriangle className="w-8 h-8 text-red-400 mx-auto mb-2" />
+                    <h3 className="text-lg font-semibold text-red-400 mb-2">First Confirmation</h3>
+                    <p className="text-white/80">This will charge your OpenAI account.</p>
+                    <p className="text-white/60 text-sm mt-2">Estimated cost: ~$0.05-$0.50</p>
                   </div>
                 </div>
-              </div>
+              )}
+              {confirmCampaignStep === 2 && (
+                <div className="space-y-4">
+                  <div className="bg-red-500/20 border-2 border-red-500 rounded-lg p-4 text-center">
+                    <AlertTriangle className="w-10 h-10 text-red-500 mx-auto mb-2" />
+                    <h3 className="text-xl font-bold text-red-500 mb-2">FINAL CONFIRMATION</h3>
+                    <p className="text-white font-medium">Are you absolutely sure you want to proceed?</p>
+                    <p className="text-red-400 text-sm mt-2">Your OpenAI account WILL be charged.</p>
+                  </div>
+                </div>
+              )}
               <div className="flex gap-3 justify-end pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="border-white/20 text-white/60"
-                  onClick={() => {
-                    setShowGenerateCampaign(false);
-                    setGenerateCampaignUrl("");
-                  }}
-                  data-testid="button-cancel-campaign"
-                >
+                <Button type="button" variant="outline" className="border-white/20 text-white/60" onClick={() => { setShowGenerateCampaign(false); setConfirmCampaignStep(0); setGenerateCampaignUrl(""); }} data-testid="button-cancel-campaign">
                   Cancel
                 </Button>
-                <Button
-                  type="button"
-                  className="bg-gradient-to-r from-purple-500 to-blue-500 text-white"
-                  onClick={() => {
-                    if (generateCampaignUrl) {
-                      generateCampaignMutation.mutate({
-                        url: generateCampaignUrl,
-                        generateBlogs: aiGenerateBlogs,
-                        generateAds: aiGenerateAds,
-                        generateSocial: aiGenerateSocial,
-                        generateImages: aiGenerateImages,
-                      });
-                    }
-                  }}
-                  disabled={generateCampaignMutation.isPending || !generateCampaignUrl}
-                  data-testid="button-generate-campaign"
-                >
-                  {generateCampaignMutation.isPending ? (
-                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                  ) : (
-                    <Wand2 className="w-4 h-4 mr-2" />
-                  )}
-                  {generateCampaignMutation.isPending ? "Generating..." : "Generate Campaign"}
-                </Button>
+                {confirmCampaignStep < 2 ? (
+                  <Button type="button" className="bg-amber-500 hover:bg-amber-600 text-black" onClick={() => setConfirmCampaignStep(s => s + 1)} disabled={!generateCampaignUrl} data-testid="button-next-campaign">
+                    {confirmCampaignStep === 0 ? "Continue (Review Costs)" : "Yes, I Understand"}
+                  </Button>
+                ) : (
+                  <Button type="button" className="bg-red-500 hover:bg-red-600 text-white" onClick={() => {
+                    generateCampaignMutation.mutate({ url: generateCampaignUrl, generateBlogs: aiGenerateBlogs, generateAds: aiGenerateAds, generateSocial: aiGenerateSocial, generateImages: aiGenerateImages });
+                    setConfirmCampaignStep(0);
+                  }} disabled={generateCampaignMutation.isPending} data-testid="button-generate-campaign">
+                    {generateCampaignMutation.isPending ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Wand2 className="w-4 h-4 mr-2" />}
+                    {generateCampaignMutation.isPending ? "Generating..." : "CONFIRM & GENERATE"}
+                  </Button>
+                )}
               </div>
             </div>
           </DialogContent>
         </Dialog>
 
-        {/* Generate Image Dialog */}
-        <Dialog open={showGenerateImage} onOpenChange={setShowGenerateImage}>
+        {/* Generate Image Dialog - Double Confirmation */}
+        <Dialog open={showGenerateImage} onOpenChange={(open) => {
+          setShowGenerateImage(open);
+          if (!open) setConfirmImageStep(0);
+        }}>
           <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <ImageIcon className="w-5 h-5 text-pink-400" />
                 Generate AI Image
+                {confirmImageStep > 0 && (
+                  <Badge variant="outline" className="bg-red-500/20 text-red-400 border-red-500/30 ml-2">
+                    CHARGEABLE (~$0.08)
+                  </Badge>
+                )}
               </DialogTitle>
             </DialogHeader>
             <div className="mt-4 space-y-4">
-              <div className="space-y-2">
-                <label className="text-sm text-white/60">Image Prompt *</label>
-                <Textarea
-                  value={newImagePrompt}
-                  onChange={(e) => setNewImagePrompt(e.target.value)}
-                  placeholder="Describe the image you want to generate..."
-                  className="bg-white/5 border-white/10 min-h-[100px]"
-                  data-testid="input-image-prompt"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm text-white/60">Purpose</label>
-                <Select value={newImagePurpose} onValueChange={setNewImagePurpose}>
-                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-image-purpose">
-                    <SelectValue placeholder="Select purpose" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-zinc-900 border-zinc-800">
-                    <SelectItem value="ad">Advertisement</SelectItem>
-                    <SelectItem value="blog_header">Blog Header</SelectItem>
-                    <SelectItem value="social_post">Social Post</SelectItem>
-                    <SelectItem value="logo">Logo</SelectItem>
-                    <SelectItem value="general">General</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              {confirmImageStep === 0 && (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-sm text-white/60">Image Prompt *</label>
+                    <Textarea value={newImagePrompt} onChange={(e) => setNewImagePrompt(e.target.value)} placeholder="Describe the image you want to generate..." className="bg-white/5 border-white/10 min-h-[100px]" data-testid="input-image-prompt" />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm text-white/60">Purpose</label>
+                    <Select value={newImagePurpose} onValueChange={setNewImagePurpose}>
+                      <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-image-purpose">
+                        <SelectValue placeholder="Select purpose" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-900 border-zinc-800">
+                        <SelectItem value="ad">Advertisement</SelectItem>
+                        <SelectItem value="blog_header">Blog Header</SelectItem>
+                        <SelectItem value="social_post">Social Post</SelectItem>
+                        <SelectItem value="logo">Logo</SelectItem>
+                        <SelectItem value="general">General</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
+                    <p className="text-amber-400 text-sm flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4" />
+                      This will charge your OpenAI account approximately $0.04-$0.08 per image
+                    </p>
+                  </div>
+                </>
+              )}
+              {confirmImageStep === 1 && (
+                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-center">
+                  <AlertTriangle className="w-8 h-8 text-red-400 mx-auto mb-2" />
+                  <h3 className="text-lg font-semibold text-red-400 mb-2">First Confirmation</h3>
+                  <p className="text-white/80">This will charge your OpenAI account ~$0.08</p>
+                </div>
+              )}
+              {confirmImageStep === 2 && (
+                <div className="bg-red-500/20 border-2 border-red-500 rounded-lg p-4 text-center">
+                  <AlertTriangle className="w-10 h-10 text-red-500 mx-auto mb-2" />
+                  <h3 className="text-xl font-bold text-red-500 mb-2">FINAL CONFIRMATION</h3>
+                  <p className="text-white font-medium">Are you absolutely sure?</p>
+                  <p className="text-red-400 text-sm mt-2">Your OpenAI account WILL be charged.</p>
+                </div>
+              )}
               <div className="flex gap-3 justify-end pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="border-white/20 text-white/60"
-                  onClick={() => {
-                    setShowGenerateImage(false);
-                    setNewImagePrompt("");
-                  }}
-                  data-testid="button-cancel-image"
-                >
+                <Button type="button" variant="outline" className="border-white/20 text-white/60" onClick={() => { setShowGenerateImage(false); setConfirmImageStep(0); setNewImagePrompt(""); }} data-testid="button-cancel-image">
                   Cancel
                 </Button>
-                <Button
-                  type="button"
-                  className="bg-pink-600 text-white hover:bg-pink-700"
-                  onClick={() => {
-                    if (newImagePrompt) {
-                      generateImageMutation.mutate({
-                        prompt: newImagePrompt,
-                        purpose: newImagePurpose,
-                      });
-                    }
-                  }}
-                  disabled={generateImageMutation.isPending || !newImagePrompt}
-                  data-testid="button-generate-image"
-                >
-                  {generateImageMutation.isPending ? (
-                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                  ) : (
-                    <ImageIcon className="w-4 h-4 mr-2" />
-                  )}
-                  {generateImageMutation.isPending ? "Generating..." : "Generate Image"}
-                </Button>
+                {confirmImageStep < 2 ? (
+                  <Button type="button" className="bg-amber-500 hover:bg-amber-600 text-black" onClick={() => setConfirmImageStep(s => s + 1)} disabled={!newImagePrompt} data-testid="button-next-image">
+                    {confirmImageStep === 0 ? "Continue (Review Costs)" : "Yes, I Understand"}
+                  </Button>
+                ) : (
+                  <Button type="button" className="bg-red-500 hover:bg-red-600 text-white" onClick={() => {
+                    generateImageMutation.mutate({ prompt: newImagePrompt, purpose: newImagePurpose });
+                    setConfirmImageStep(0);
+                  }} disabled={generateImageMutation.isPending} data-testid="button-generate-image">
+                    {generateImageMutation.isPending ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <ImageIcon className="w-4 h-4 mr-2" />}
+                    {generateImageMutation.isPending ? "Generating..." : "CONFIRM & GENERATE"}
+                  </Button>
+                )}
               </div>
             </div>
           </DialogContent>
