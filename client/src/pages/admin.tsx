@@ -1722,6 +1722,85 @@ export default function AdminDashboard() {
     },
   });
 
+  // FREE Content Generation Mutations
+  const freeGenerateBlogMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/free/generate-blog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      if (!res.ok) throw new Error("Failed to generate");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/blogs"] });
+      toast({ title: "FREE Blog Generated!", description: "A new blog post has been created from templates" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const freeGenerateSocialMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/free/generate-social", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      if (!res.ok) throw new Error("Failed to generate");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/social-posts"] });
+      toast({ title: "FREE Social Post Generated!", description: "A new social post has been created from templates" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const freeGenerateAdsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/free/generate-ads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      if (!res.ok) throw new Error("Failed to generate");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ads/campaigns"] });
+      toast({ title: "FREE Ad Campaign Generated!", description: "A new ad campaign has been created from templates" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const freeGenerateAllMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/free/generate-all", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      if (!res.ok) throw new Error("Failed to generate");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/blogs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/social-posts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ads/campaigns"] });
+      toast({ title: "FREE Content Generated!", description: "Blog, social posts, and ads have been created from templates" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const freeOptimizeMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/free/optimize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      if (!res.ok) throw new Error("Failed to optimize");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/blogs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/social-posts"] });
+      toast({ title: "FREE Optimization Complete!", description: "Content has been optimized using rule-based templates" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   // Helper functions
   const getDriverName = (id: string) => drivers.find(d => d.id === id)?.name || "Unknown";
   const getVehicleInfo = (id: string) => {
@@ -5111,22 +5190,121 @@ export default function AdminDashboard() {
 
           {/* AI ENGINE TAB */}
           <TabsContent value="ai" className="space-y-6" data-testid="ai-tab-content">
-            {/* AI Campaign Generator Hero Card */}
-            <Card className="bg-gradient-to-r from-purple-600/20 to-blue-600/20 border-purple-500/30" data-testid="card-ai-campaign-generator">
+            {/* FREE Content Generation - No Charges! */}
+            <Card className="bg-gradient-to-r from-green-500/20 to-emerald-500/20 border-2 border-green-500/50 mb-6" data-testid="card-free-generation">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <CheckCircle2 className="w-6 h-6 text-green-400" />
+                  <span className="text-2xl">FREE Auto-Content Generation</span>
+                  <Badge className="bg-green-500 text-white ml-2">NO CHARGES</Badge>
+                </CardTitle>
+                <p className="text-green-300/80 mt-2">Generate unlimited content using our built-in templates - completely free!</p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <Button
+                    type="button"
+                    className="bg-green-500 hover:bg-green-600 text-white h-auto py-4 flex flex-col"
+                    onClick={() => freeGenerateBlogMutation.mutate()}
+                    disabled={freeGenerateBlogMutation.isPending}
+                    data-testid="button-free-generate-blog"
+                  >
+                    <FileText className="w-6 h-6 mb-2" />
+                    <span className="font-semibold">{freeGenerateBlogMutation.isPending ? "Generating..." : "Generate Blog"}</span>
+                    <span className="text-xs opacity-80">FREE - Template Based</span>
+                  </Button>
+                  
+                  <Button
+                    type="button"
+                    className="bg-green-500 hover:bg-green-600 text-white h-auto py-4 flex flex-col"
+                    onClick={() => freeGenerateSocialMutation.mutate()}
+                    disabled={freeGenerateSocialMutation.isPending}
+                    data-testid="button-free-generate-social"
+                  >
+                    <Share2 className="w-6 h-6 mb-2" />
+                    <span className="font-semibold">{freeGenerateSocialMutation.isPending ? "Generating..." : "Generate Social"}</span>
+                    <span className="text-xs opacity-80">FREE - Template Based</span>
+                  </Button>
+                  
+                  <Button
+                    type="button"
+                    className="bg-green-500 hover:bg-green-600 text-white h-auto py-4 flex flex-col"
+                    onClick={() => freeGenerateAdsMutation.mutate()}
+                    disabled={freeGenerateAdsMutation.isPending}
+                    data-testid="button-free-generate-ads"
+                  >
+                    <Megaphone className="w-6 h-6 mb-2" />
+                    <span className="font-semibold">{freeGenerateAdsMutation.isPending ? "Generating..." : "Generate Ads"}</span>
+                    <span className="text-xs opacity-80">FREE - Template Based</span>
+                  </Button>
+                  
+                  <Button
+                    type="button"
+                    className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white h-auto py-4 flex flex-col"
+                    onClick={() => freeGenerateAllMutation.mutate()}
+                    disabled={freeGenerateAllMutation.isPending}
+                    data-testid="button-free-generate-all"
+                  >
+                    <Sparkles className="w-6 h-6 mb-2" />
+                    <span className="font-semibold">{freeGenerateAllMutation.isPending ? "Generating..." : "Generate All"}</span>
+                    <span className="text-xs opacity-80">Blog + Social + Ads</span>
+                  </Button>
+                </div>
+                
+                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 mt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-white font-medium">Auto-Optimize Content</h4>
+                      <p className="text-green-300/60 text-sm">Rule-based optimization - no AI charges</p>
+                    </div>
+                    <Button
+                      type="button"
+                      className="bg-green-500 text-white hover:bg-green-600"
+                      onClick={() => freeOptimizeMutation.mutate()}
+                      disabled={freeOptimizeMutation.isPending}
+                      data-testid="button-free-optimize"
+                    >
+                      {freeOptimizeMutation.isPending ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
+                      {freeOptimizeMutation.isPending ? "Optimizing..." : "Optimize FREE"}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Separator */}
+            <div className="relative my-8">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-white/10"></div>
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-zinc-900 px-4 text-white/40 text-sm">PAID AI FEATURES (Charges Apply)</span>
+              </div>
+            </div>
+
+            {/* AI Campaign Generator Hero Card - PAID */}
+            <Card className="bg-gradient-to-r from-amber-600/20 to-red-600/20 border-2 border-amber-500/50" data-testid="card-ai-campaign-generator">
               <CardContent className="p-6">
                 <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
                   <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center">
                       <Brain className="w-8 h-8 text-white" />
                     </div>
                     <div>
-                      <h2 className="text-2xl font-bold text-white">AI-Powered Content Generation</h2>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h2 className="text-2xl font-bold text-white">AI-Powered Content Generation</h2>
+                        <Badge className="bg-amber-500 text-black">PAID - Uses OpenAI API</Badge>
+                      </div>
                       <p className="text-white/60">Generate blogs, ads, social posts, and images from any website URL</p>
+                      <p className="text-amber-400 text-xs mt-1 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        Charges apply for each generation request
+                      </p>
                     </div>
                   </div>
                   <Button
                     type="button"
-                    className="bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+                    className="bg-gradient-to-r from-amber-500 to-red-500 text-white hover:from-amber-600 hover:to-red-600"
                     onClick={() => setShowGenerateCampaign(true)}
                     data-testid="button-open-generate-campaign"
                   >

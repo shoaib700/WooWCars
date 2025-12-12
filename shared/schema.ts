@@ -930,3 +930,158 @@ export const BUSINESS_SECTORS = [
   'medical_transport',
   'courier_logistics'
 ] as const;
+
+// ============================================
+// FREE TEMPLATE-BASED CONTENT SYSTEM (NO API CHARGES)
+// ============================================
+
+// Blog Templates - Pre-written blog templates with variable placeholders
+export const blogTemplates = pgTable("blog_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  slug: text("slug").notNull(),
+  content: text("content").notNull(),
+  excerpt: text("excerpt"),
+  category: text("category").default('transport'),
+  tags: text("tags").array(),
+  metaTitle: text("meta_title"),
+  metaDescription: text("meta_description"),
+  variables: text("variables").array(), // e.g., {{destination}}, {{airport}}, {{vehicleType}}
+  performanceScore: integer("performance_score").default(50),
+  usageCount: integer("usage_count").default(0),
+  lastUsedAt: timestamp("last_used_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBlogTemplateSchema = createInsertSchema(blogTemplates).omit({
+  id: true,
+  createdAt: true,
+  usageCount: true,
+  lastUsedAt: true,
+});
+export type InsertBlogTemplate = z.infer<typeof insertBlogTemplateSchema>;
+export type BlogTemplate = typeof blogTemplates.$inferSelect;
+
+// Social Post Templates
+export const socialTemplates = pgTable("social_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  platform: text("platform").notNull(), // facebook, twitter, linkedin, instagram
+  content: text("content").notNull(),
+  hashtags: text("hashtags").array(),
+  variables: text("variables").array(),
+  performanceScore: integer("performance_score").default(50),
+  usageCount: integer("usage_count").default(0),
+  lastUsedAt: timestamp("last_used_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSocialTemplateSchema = createInsertSchema(socialTemplates).omit({
+  id: true,
+  createdAt: true,
+  usageCount: true,
+  lastUsedAt: true,
+});
+export type InsertSocialTemplate = z.infer<typeof insertSocialTemplateSchema>;
+export type SocialTemplate = typeof socialTemplates.$inferSelect;
+
+// Ad Copy Templates
+export const adTemplates = pgTable("ad_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  platform: text("platform").notNull(),
+  headline: text("headline").notNull(),
+  description: text("description").notNull(),
+  callToAction: text("call_to_action"),
+  variables: text("variables").array(),
+  performanceScore: integer("performance_score").default(50),
+  usageCount: integer("usage_count").default(0),
+  lastUsedAt: timestamp("last_used_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdTemplateSchema = createInsertSchema(adTemplates).omit({
+  id: true,
+  createdAt: true,
+  usageCount: true,
+  lastUsedAt: true,
+});
+export type InsertAdTemplate = z.infer<typeof insertAdTemplateSchema>;
+export type AdTemplate = typeof adTemplates.$inferSelect;
+
+// Keyword Library - Substitution values for templates
+export const keywordLibrary = pgTable("keyword_library", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  category: text("category").notNull(), // destinations, airports, vehicles, services
+  keyword: text("keyword").notNull(),
+  variations: text("variations").array(),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertKeywordSchema = createInsertSchema(keywordLibrary).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertKeyword = z.infer<typeof insertKeywordSchema>;
+export type Keyword = typeof keywordLibrary.$inferSelect;
+
+// Automation Jobs - Track scheduled content generation
+export const automationJobs = pgTable("automation_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobType: text("job_type").notNull(), // blog_generation, social_post, ad_creation, directory_submit
+  status: text("status").default('pending'), // pending, running, completed, failed
+  templateId: varchar("template_id"),
+  generatedContentId: varchar("generated_content_id"),
+  scheduledFor: timestamp("scheduled_for"),
+  executedAt: timestamp("executed_at"),
+  result: text("result"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAutomationJobSchema = createInsertSchema(automationJobs).omit({
+  id: true,
+  createdAt: true,
+  executedAt: true,
+  result: true,
+  errorMessage: true,
+});
+export type InsertAutomationJob = z.infer<typeof insertAutomationJobSchema>;
+export type AutomationJob = typeof automationJobs.$inferSelect;
+
+// Automation Settings
+export const automationSettings = pgTable("automation_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  autoBlogsEnabled: boolean("auto_blogs_enabled").default(true),
+  autoSocialEnabled: boolean("auto_social_enabled").default(true),
+  autoAdsEnabled: boolean("auto_ads_enabled").default(true),
+  autoDirectoryEnabled: boolean("auto_directory_enabled").default(true),
+  blogFrequency: text("blog_frequency").default('weekly'), // daily, weekly, monthly
+  socialFrequency: text("social_frequency").default('daily'),
+  lastBlogGenerated: timestamp("last_blog_generated"),
+  lastSocialGenerated: timestamp("last_social_generated"),
+  lastAdGenerated: timestamp("last_ad_generated"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAutomationSettingsSchema = createInsertSchema(automationSettings).omit({
+  id: true,
+  createdAt: true,
+  lastBlogGenerated: true,
+  lastSocialGenerated: true,
+  lastAdGenerated: true,
+});
+export type InsertAutomationSettings = z.infer<typeof insertAutomationSettingsSchema>;
+export type AutomationSettings = typeof automationSettings.$inferSelect;
+
+// Pre-built keyword data for airport transfer sector
+export const DEFAULT_KEYWORDS = {
+  airports: ['Heathrow', 'Gatwick', 'Stansted', 'Luton', 'London City', 'Southend'],
+  destinations: ['Central London', 'Westminster', 'Mayfair', 'Kensington', 'Chelsea', 'Canary Wharf', 'City of London', 'Oxford', 'Cambridge', 'Brighton', 'Birmingham', 'Manchester'],
+  vehicles: ['Executive Saloon', 'Mercedes E-Class', 'BMW 5 Series', 'MPV', 'Minibus', 'Luxury SUV', 'VIP Coach'],
+  services: ['Airport Transfer', 'Meet & Greet', 'Flight Tracking', 'Door-to-Door', 'Fixed Price', 'Professional Driver', '24/7 Service'],
+  benefits: ['No Hidden Charges', 'Free Waiting Time', 'Flight Delay Protection', 'Professional Drivers', 'Clean Vehicles', 'Fixed Prices', 'Easy Booking'],
+} as const;

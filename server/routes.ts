@@ -14,6 +14,7 @@ import {
   insertAiGeneratedImageSchema, insertAiBudgetSettingsSchema
 } from "@shared/schema";
 import { AIEngine } from "./aiEngine";
+import { FreeContentEngine } from "./freeContentEngine";
 import { z } from "zod";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
@@ -1968,6 +1969,64 @@ Ready to book your next airport transfer? Contact us today for a free quote!
     } catch (error: any) {
       console.error("Campaign generation error:", error);
       res.status(500).json({ error: error.message || "Failed to generate campaign content" });
+    }
+  });
+
+  // ============================================
+  // FREE CONTENT GENERATION (NO API CHARGES)
+  // ============================================
+
+  // Generate FREE blog post from templates
+  app.post("/api/free/generate-blog", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId } = req.body;
+      const result = await FreeContentEngine.generateBlogPost(websiteId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate blog" });
+    }
+  });
+
+  // Generate FREE social posts from templates
+  app.post("/api/free/generate-social", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId, platforms } = req.body;
+      const result = await FreeContentEngine.generateSocialPosts(websiteId, platforms);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate social posts" });
+    }
+  });
+
+  // Generate FREE ad copy from templates
+  app.post("/api/free/generate-ads", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId, platforms } = req.body;
+      const result = await FreeContentEngine.generateAdCopy(websiteId, platforms);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate ads" });
+    }
+  });
+
+  // Generate FREE full content package (blog + social + ads)
+  app.post("/api/free/generate-all", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId } = req.body;
+      const result = await FreeContentEngine.generateFullContentPackage(websiteId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate content package" });
+    }
+  });
+
+  // Run FREE rule-based optimization
+  app.post("/api/free/optimize", requireAdmin, async (req, res) => {
+    try {
+      const result = await FreeContentEngine.runOptimization();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to run optimization" });
     }
   });
 
