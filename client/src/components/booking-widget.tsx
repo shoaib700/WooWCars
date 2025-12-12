@@ -105,10 +105,12 @@ export default function BookingWidget() {
   };
 
   const onDetailsSubmit = async (data: z.infer<typeof detailsSchema>) => {
+    console.log('Form submitted with data:', data);
     setBookingData((prev: any) => ({ ...prev, ...data }));
     setIsSubmitting(true);
     
     try {
+      console.log('Creating booking with bookingData:', bookingData);
       const pickupDateTime = new Date(bookingData.date);
       const [hours, minutes] = bookingData.time.split(':').map(Number);
       pickupDateTime.setHours(hours, minutes, 0, 0);
@@ -147,18 +149,23 @@ export default function BookingWidget() {
         paymentStatus: 'pending',
       };
       
+      console.log('Sending booking payload:', bookingPayload);
       const response = await fetch('/api/bookings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bookingPayload),
       });
       
+      console.log('Booking response status:', response.status);
+      
       if (!response.ok) {
         const errorData = await response.json();
+        console.error('Booking error:', errorData);
         throw new Error(errorData.error || 'Failed to create booking');
       }
       
       const booking = await response.json();
+      console.log('Booking created:', booking);
       setBookingRef(booking.bookingRef);
       
       // Create Stripe checkout session for immediate payment
@@ -487,8 +494,8 @@ export default function BookingWidget() {
                       </div>
                     )}
 
-                    <Button type="submit" className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base">
-                      {t("booking.cta")} <ArrowRight className="ml-2 w-4 h-4" />
+                    <Button type="submit" className="w-full bg-white text-black hover:bg-white/90 font-bold mt-4 h-14 text-lg shadow-lg border-2 border-white/50">
+                      {t("booking.cta")} <ArrowRight className="ml-2 w-5 h-5" />
                     </Button>
                   </form>
                 </Form>
@@ -653,7 +660,7 @@ export default function BookingWidget() {
                     <Button 
                       type="submit" 
                       disabled={isSubmitting}
-                      className="w-full bg-primary text-black hover:bg-primary/90 font-bold mt-4 h-12 text-base"
+                      className="w-full bg-white text-black hover:bg-white/90 font-bold mt-4 h-14 text-lg shadow-lg border-2 border-white/50"
                     >
                       {isSubmitting ? "Processing..." : t("booking.confirm")}
                     </Button>

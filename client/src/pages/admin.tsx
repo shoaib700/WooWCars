@@ -1145,6 +1145,9 @@ export default function AdminDashboard() {
 
         <Tabs defaultValue="dispatch" className="space-y-4">
           <TabsList className="bg-white/5 border border-white/10 flex-wrap h-auto p-1">
+            <TabsTrigger value="new-booking" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-new-booking">
+              <Plus className="w-4 h-4 mr-2" /> New Booking
+            </TabsTrigger>
             <TabsTrigger value="dispatch" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-dispatch">
               <Truck className="w-4 h-4 mr-2" /> Dispatch
             </TabsTrigger>
@@ -1164,6 +1167,50 @@ export default function AdminDashboard() {
               <Zap className="w-4 h-4 mr-2" /> Auto SEO
             </TabsTrigger>
           </TabsList>
+
+          {/* NEW BOOKING TAB */}
+          <TabsContent value="new-booking" className="space-y-4" data-testid="new-booking-tab-content">
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Plus className="w-5 h-5 text-primary" />
+                  Create Manual Booking
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <p className="text-white/60 mb-4">Use the booking form to create a new customer booking with full details.</p>
+                  <Button
+                    onClick={() => setShowCreateBooking(true)}
+                    className="bg-primary text-black hover:bg-primary/90"
+                    data-testid="button-open-new-booking"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Create New Booking
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card className="bg-gradient-to-r from-primary/10 to-blue-500/10 border-primary/30">
+              <CardContent className="p-6">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
+                    <Truck className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-white mb-2">Quick Booking Tips</h3>
+                    <ul className="text-white/70 text-sm space-y-2">
+                      <li>• Fill in customer details including name, phone, and email</li>
+                      <li>• Set pickup and dropoff locations with date and time</li>
+                      <li>• Assign a driver or leave unassigned for dispatch later</li>
+                      <li>• Choose payment method: Cash or Card (sends payment link)</li>
+                    </ul>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* DISPATCH TAB */}
           <TabsContent value="dispatch" className="space-y-4">
