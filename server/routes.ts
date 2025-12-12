@@ -9,8 +9,11 @@ import {
   driverDocumentTypeSchema, vehicleDocumentTypeSchema, documentStatusSchema,
   insertSeoBlogSchema, insertAdAccountSchema, insertAdCampaignSchema, insertAdCampaignMetricSchema,
   insertDirectorySubmissionSchema, insertSocialPostSchema, insertBacklinkOpportunitySchema,
-  insertFreeListingSchema, insertTrafficChannelSchema
+  insertFreeListingSchema, insertTrafficChannelSchema,
+  insertAiContentVariantSchema, insertAiOptimizationRunSchema, insertSectorProfileSchema,
+  insertAiGeneratedImageSchema, insertAiBudgetSettingsSchema
 } from "@shared/schema";
+import { AIEngine } from "./aiEngine";
 import { z } from "zod";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
@@ -1693,6 +1696,278 @@ Ready to book your next airport transfer? Contact us today for a free quote!
     } catch (error) {
       console.error("Traffic generation error:", error);
       res.status(500).json({ error: "Failed to generate traffic content" });
+    }
+  });
+
+  // AI Content Variants API
+  app.get("/api/ai/variants", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const variants = await storage.getAiContentVariants(websiteId);
+      res.json(variants);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch AI content variants" });
+    }
+  });
+
+  app.post("/api/ai/variants", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAiContentVariantSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid variant data", details: parsed.error.errors });
+      }
+      const variant = await storage.createAiContentVariant(parsed.data);
+      res.status(201).json(variant);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create AI content variant" });
+    }
+  });
+
+  app.patch("/api/ai/variants/:id", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAiContentVariantSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid variant data", details: parsed.error.errors });
+      }
+      const variant = await storage.updateAiContentVariant(req.params.id, parsed.data);
+      if (!variant) {
+        return res.status(404).json({ error: "Variant not found" });
+      }
+      res.json(variant);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update AI content variant" });
+    }
+  });
+
+  app.delete("/api/ai/variants/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteAiContentVariant(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete AI content variant" });
+    }
+  });
+
+  // AI Optimization Runs API
+  app.get("/api/ai/optimization-runs", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const runs = await storage.getAiOptimizationRuns(websiteId);
+      res.json(runs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch optimization runs" });
+    }
+  });
+
+  app.post("/api/ai/optimize", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId, runType, contentType } = req.body;
+      
+      const run = await storage.createAiOptimizationRun({
+        websiteId,
+        runType: runType || 'content_generation',
+        status: 'running',
+        contentType
+      });
+
+      try {
+        const result = await AIEngine.analyzeAndOptimize(websiteId);
+        
+        res.json({ success: true, runId: result.runId, result });
+      } catch (aiError: any) {
+        await storage.updateAiOptimizationRun(run.id, {
+          status: 'failed',
+          completedAt: new Date(),
+          errorMessage: aiError.message
+        });
+        throw aiError;
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to run optimization" });
+    }
+  });
+
+  // Sector Profiles API
+  app.get("/api/ai/sectors", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const profiles = await storage.getSectorProfiles(websiteId);
+      res.json(profiles);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sector profiles" });
+    }
+  });
+
+  app.post("/api/ai/sectors", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertSectorProfileSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid sector profile data", details: parsed.error.errors });
+      }
+      const profile = await storage.createSectorProfile(parsed.data);
+      res.status(201).json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create sector profile" });
+    }
+  });
+
+  app.post("/api/ai/sectors/analyze", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId, websiteUrl } = req.body;
+      if (!websiteId || !websiteUrl) {
+        return res.status(400).json({ error: "Website ID and URL are required" });
+      }
+
+      const profile = await AIEngine.analyzeSectorForWebsite(websiteId, websiteUrl);
+      res.json(profile);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to analyze sector" });
+    }
+  });
+
+  // AI Generated Images API
+  app.get("/api/ai/images", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const images = await storage.getAiGeneratedImages(websiteId);
+      res.json(images);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch AI generated images" });
+    }
+  });
+
+  app.post("/api/ai/images/generate", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId, prompt, size, style, purpose, platform } = req.body;
+      if (!prompt) {
+        return res.status(400).json({ error: "Prompt is required" });
+      }
+
+      const result = await AIEngine.generateImage(websiteId, prompt, purpose || 'marketing', platform);
+      
+      if (!result.success) {
+        return res.status(500).json({ error: result.error || "Failed to generate image" });
+      }
+
+      res.status(201).json({ 
+        success: true, 
+        imageId: result.content?.imageId,
+        imageUrl: result.content?.imageUrl,
+        prompt: result.content?.prompt
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate image" });
+    }
+  });
+
+  app.delete("/api/ai/images/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteAiGeneratedImage(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete AI generated image" });
+    }
+  });
+
+  // AI Budget Settings API
+  app.get("/api/ai/budget", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const settings = await storage.getAiBudgetSettings(websiteId);
+      res.json(settings || null);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch AI budget settings" });
+    }
+  });
+
+  app.post("/api/ai/budget", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAiBudgetSettingsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid budget settings data", details: parsed.error.errors });
+      }
+      
+      const existingSettings = await storage.getAiBudgetSettings(parsed.data.websiteId || undefined);
+      
+      if (existingSettings) {
+        const updated = await storage.updateAiBudgetSettings(existingSettings.id, parsed.data);
+        return res.json(updated);
+      }
+      
+      const settings = await storage.createAiBudgetSettings(parsed.data);
+      res.status(201).json(settings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to save AI budget settings" });
+    }
+  });
+
+  // AI Campaign Generation API
+  app.post("/api/ai/generate-campaign", requireAdmin, async (req, res) => {
+    try {
+      const { websiteId, websiteUrl, sector, keywords, platforms } = req.body;
+      
+      if (!websiteId) {
+        return res.status(400).json({ error: "Website ID is required" });
+      }
+
+      const results: {
+        blog?: any;
+        adCopy: any[];
+        socialPosts: any[];
+        sectorProfile?: any;
+      } = {
+        adCopy: [],
+        socialPosts: []
+      };
+
+      const website = await storage.getSeoWebsite(websiteId);
+      const url = websiteUrl || website?.url || '';
+      const targetSector = sector || website?.industry || 'general';
+      const targetKeywords = keywords || website?.targetKeywords || [];
+
+      if (url && !sector) {
+        try {
+          results.sectorProfile = await AIEngine.analyzeSectorForWebsite(websiteId, url);
+        } catch (e) {
+          console.warn("Sector analysis failed:", e);
+        }
+      }
+
+      const blogResult = await AIEngine.generateBlogPost(websiteId, targetSector, targetKeywords, url);
+      if (blogResult.success) {
+        results.blog = blogResult.content;
+      }
+
+      const adPlatforms = platforms || ['google_ads', 'facebook'];
+      for (const platform of adPlatforms) {
+        const adResult = await AIEngine.generateAdCopy(websiteId, platform, targetSector, targetKeywords, url);
+        if (adResult.success) {
+          results.adCopy.push({ platform, content: adResult.content });
+        }
+      }
+
+      const socialPlatforms = ['twitter', 'linkedin', 'instagram'];
+      for (const platform of socialPlatforms) {
+        const socialResult = await AIEngine.generateSocialPost(websiteId, platform, targetSector);
+        if (socialResult.success) {
+          results.socialPosts.push({ platform, content: socialResult.content });
+        }
+      }
+
+      res.json({
+        success: true,
+        message: "Campaign content generated successfully",
+        generated: {
+          blog: results.blog ? 1 : 0,
+          adCopy: results.adCopy.length,
+          socialPosts: results.socialPosts.length,
+          sectorProfile: results.sectorProfile ? 1 : 0
+        },
+        data: results
+      });
+    } catch (error: any) {
+      console.error("Campaign generation error:", error);
+      res.status(500).json({ error: error.message || "Failed to generate campaign content" });
     }
   });
 

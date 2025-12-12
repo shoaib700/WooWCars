@@ -744,3 +744,189 @@ export const FREE_LISTING_SITES = [
   { name: 'Checkatrade', url: 'https://www.checkatrade.com', category: 'service' },
   { name: 'Trustpilot', url: 'https://www.trustpilot.com', category: 'review' },
 ] as const;
+
+// AI Content Variants - stores different versions of AI-generated content
+export const aiContentVariants = pgTable("ai_content_variants", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  contentType: text("content_type").notNull(), // blog, ad_copy, social_post, image_prompt
+  platform: text("platform"), // google_ads, facebook, linkedin, twitter, instagram
+  title: text("title"),
+  content: text("content").notNull(),
+  imageUrl: text("image_url"),
+  targetKeywords: text("target_keywords").array(),
+  targetSector: text("target_sector"),
+  variant: text("variant").default('A'), // A/B testing variant
+  status: text("status").default('draft'), // draft, active, paused, retired
+  impressions: integer("impressions").default(0),
+  clicks: integer("clicks").default(0),
+  conversions: integer("conversions").default(0),
+  ctr: decimal("ctr", { precision: 5, scale: 4 }).default('0.0000'),
+  conversionRate: decimal("conversion_rate", { precision: 5, scale: 4 }).default('0.0000'),
+  qualityScore: integer("quality_score").default(0), // 0-100 AI quality assessment
+  isWinner: boolean("is_winner").default(false),
+  parentVariantId: varchar("parent_variant_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+  lastTestedAt: timestamp("last_tested_at"),
+});
+
+export const insertAiContentVariantSchema = createInsertSchema(aiContentVariants).omit({
+  id: true,
+  createdAt: true,
+  impressions: true,
+  clicks: true,
+  conversions: true,
+  ctr: true,
+  conversionRate: true,
+  isWinner: true,
+  lastTestedAt: true,
+});
+export type InsertAiContentVariant = z.infer<typeof insertAiContentVariantSchema>;
+export type AiContentVariant = typeof aiContentVariants.$inferSelect;
+
+// AI Optimization Runs - logs when AI analyzes and improves content
+export const aiOptimizationRuns = pgTable("ai_optimization_runs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  runType: text("run_type").notNull(), // content_generation, performance_analysis, ab_test, self_correction
+  status: text("status").default('pending'), // pending, running, completed, failed
+  contentType: text("content_type"), // blog, ad, social, image
+  variantsAnalyzed: integer("variants_analyzed").default(0),
+  variantsCreated: integer("variants_created").default(0),
+  variantsRetired: integer("variants_retired").default(0),
+  improvements: text("improvements").array(), // list of improvements made
+  recommendations: text("recommendations"), // AI recommendations in JSON
+  aiModel: text("ai_model").default('gpt-4o'),
+  tokensUsed: integer("tokens_used").default(0),
+  costEstimate: decimal("cost_estimate", { precision: 10, scale: 4 }).default('0.0000'),
+  errorMessage: text("error_message"),
+  startedAt: timestamp("started_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertAiOptimizationRunSchema = createInsertSchema(aiOptimizationRuns).omit({
+  id: true,
+  startedAt: true,
+  completedAt: true,
+  variantsAnalyzed: true,
+  variantsCreated: true,
+  variantsRetired: true,
+  tokensUsed: true,
+  costEstimate: true,
+  errorMessage: true,
+});
+export type InsertAiOptimizationRun = z.infer<typeof insertAiOptimizationRunSchema>;
+export type AiOptimizationRun = typeof aiOptimizationRuns.$inferSelect;
+
+// Sector Profiles - stores industry/sector intelligence for targeting
+export const sectorProfiles = pgTable("sector_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  sectorName: text("sector_name").notNull(), // e.g., "airport transfer", "luxury travel", "business logistics"
+  primaryKeywords: text("primary_keywords").array(),
+  secondaryKeywords: text("secondary_keywords").array(),
+  competitorDomains: text("competitor_domains").array(),
+  targetAudience: text("target_audience"), // JSON describing demographics
+  painPoints: text("pain_points").array(),
+  uniqueSellingPoints: text("unique_selling_points").array(),
+  contentAngles: text("content_angles").array(), // suggested blog/ad angles
+  bestPerformingTopics: text("best_performing_topics").array(),
+  lastAnalyzedAt: timestamp("last_analyzed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSectorProfileSchema = createInsertSchema(sectorProfiles).omit({
+  id: true,
+  createdAt: true,
+  lastAnalyzedAt: true,
+});
+export type InsertSectorProfile = z.infer<typeof insertSectorProfileSchema>;
+export type SectorProfile = typeof sectorProfiles.$inferSelect;
+
+// AI Generated Images
+export const aiGeneratedImages = pgTable("ai_generated_images", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  prompt: text("prompt").notNull(),
+  revisedPrompt: text("revised_prompt"),
+  imageUrl: text("image_url").notNull(),
+  size: text("size").default('1024x1024'),
+  style: text("style").default('natural'), // natural, vivid
+  purpose: text("purpose"), // ad, blog_header, social_post, logo
+  platform: text("platform"),
+  status: text("status").default('active'), // active, archived
+  usageCount: integer("usage_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAiGeneratedImageSchema = createInsertSchema(aiGeneratedImages).omit({
+  id: true,
+  createdAt: true,
+  usageCount: true,
+});
+export type InsertAiGeneratedImage = z.infer<typeof insertAiGeneratedImageSchema>;
+export type AiGeneratedImage = typeof aiGeneratedImages.$inferSelect;
+
+// AI Budget & Cost Tracking
+export const aiBudgetSettings = pgTable("ai_budget_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  monthlyBudget: decimal("monthly_budget", { precision: 10, scale: 2 }).default('100.00'),
+  dailyLimit: decimal("daily_limit", { precision: 10, scale: 2 }).default('10.00'),
+  spentThisMonth: decimal("spent_this_month", { precision: 10, scale: 2 }).default('0.00'),
+  spentToday: decimal("spent_today", { precision: 10, scale: 2 }).default('0.00'),
+  autoGenerateBlogs: boolean("auto_generate_blogs").default(true),
+  autoGenerateAds: boolean("auto_generate_ads").default(true),
+  autoGenerateSocial: boolean("auto_generate_social").default(true),
+  autoGenerateImages: boolean("auto_generate_images").default(true),
+  autoOptimize: boolean("auto_optimize").default(true),
+  optimizationFrequency: text("optimization_frequency").default('daily'), // hourly, daily, weekly
+  lastResetAt: timestamp("last_reset_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAiBudgetSettingsSchema = createInsertSchema(aiBudgetSettings).omit({
+  id: true,
+  createdAt: true,
+  spentThisMonth: true,
+  spentToday: true,
+  lastResetAt: true,
+});
+export type InsertAiBudgetSettings = z.infer<typeof insertAiBudgetSettingsSchema>;
+export type AiBudgetSettings = typeof aiBudgetSettings.$inferSelect;
+
+// Content types
+export const AI_CONTENT_TYPES = [
+  'blog',
+  'ad_copy',
+  'social_post',
+  'image_prompt',
+  'email',
+  'landing_page'
+] as const;
+
+// AI Ad platforms (extended list for AI content generation)
+export const AI_AD_PLATFORMS = [
+  'google_ads',
+  'facebook',
+  'instagram',
+  'linkedin',
+  'twitter',
+  'tiktok',
+  'bing',
+  'pinterest'
+] as const;
+
+// Business sectors for targeting
+export const BUSINESS_SECTORS = [
+  'airport_transfer',
+  'luxury_travel',
+  'corporate_transport',
+  'tourism',
+  'executive_services',
+  'event_transport',
+  'wedding_transport',
+  'school_runs',
+  'medical_transport',
+  'courier_logistics'
+] as const;

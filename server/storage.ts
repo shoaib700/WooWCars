@@ -24,7 +24,12 @@ import {
   type SocialPost, type InsertSocialPost, socialPosts,
   type BacklinkOpportunity, type InsertBacklinkOpportunity, backlinkOpportunities,
   type FreeListing, type InsertFreeListing, freeListings,
-  type TrafficChannel, type InsertTrafficChannel, trafficChannels
+  type TrafficChannel, type InsertTrafficChannel, trafficChannels,
+  type AiContentVariant, type InsertAiContentVariant, aiContentVariants,
+  type AiOptimizationRun, type InsertAiOptimizationRun, aiOptimizationRuns,
+  type SectorProfile, type InsertSectorProfile, sectorProfiles,
+  type AiGeneratedImage, type InsertAiGeneratedImage, aiGeneratedImages,
+  type AiBudgetSettings, type InsertAiBudgetSettings, aiBudgetSettings
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -208,6 +213,34 @@ export interface IStorage {
   getTrafficChannels(websiteId?: string): Promise<TrafficChannel[]>;
   createTrafficChannel(data: InsertTrafficChannel): Promise<TrafficChannel>;
   updateTrafficChannel(id: string, data: Partial<TrafficChannel>): Promise<TrafficChannel | undefined>;
+  
+  // AI Content Variants
+  getAiContentVariants(websiteId?: string): Promise<AiContentVariant[]>;
+  getAiContentVariant(id: string): Promise<AiContentVariant | undefined>;
+  createAiContentVariant(data: InsertAiContentVariant): Promise<AiContentVariant>;
+  updateAiContentVariant(id: string, data: Partial<InsertAiContentVariant>): Promise<AiContentVariant | undefined>;
+  deleteAiContentVariant(id: string): Promise<void>;
+  
+  // AI Optimization Runs
+  getAiOptimizationRuns(websiteId?: string): Promise<AiOptimizationRun[]>;
+  createAiOptimizationRun(data: InsertAiOptimizationRun): Promise<AiOptimizationRun>;
+  updateAiOptimizationRun(id: string, data: Partial<AiOptimizationRun>): Promise<AiOptimizationRun | undefined>;
+  
+  // Sector Profiles
+  getSectorProfiles(websiteId?: string): Promise<SectorProfile[]>;
+  getSectorProfile(id: string): Promise<SectorProfile | undefined>;
+  createSectorProfile(data: InsertSectorProfile): Promise<SectorProfile>;
+  updateSectorProfile(id: string, data: Partial<InsertSectorProfile>): Promise<SectorProfile | undefined>;
+  
+  // AI Generated Images
+  getAiGeneratedImages(websiteId?: string): Promise<AiGeneratedImage[]>;
+  createAiGeneratedImage(data: InsertAiGeneratedImage): Promise<AiGeneratedImage>;
+  deleteAiGeneratedImage(id: string): Promise<void>;
+  
+  // AI Budget Settings
+  getAiBudgetSettings(websiteId?: string): Promise<AiBudgetSettings | undefined>;
+  createAiBudgetSettings(data: InsertAiBudgetSettings): Promise<AiBudgetSettings>;
+  updateAiBudgetSettings(id: string, data: Partial<InsertAiBudgetSettings>): Promise<AiBudgetSettings | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -993,6 +1026,132 @@ export class DatabaseStorage implements IStorage {
     const [updated] = await db.update(trafficChannels)
       .set(data)
       .where(eq(trafficChannels.id, id))
+      .returning();
+    return updated;
+  }
+
+  // AI Content Variants
+  async getAiContentVariants(websiteId?: string): Promise<AiContentVariant[]> {
+    if (websiteId) {
+      return db.select().from(aiContentVariants)
+        .where(eq(aiContentVariants.websiteId, websiteId))
+        .orderBy(desc(aiContentVariants.createdAt));
+    }
+    return db.select().from(aiContentVariants).orderBy(desc(aiContentVariants.createdAt));
+  }
+
+  async getAiContentVariant(id: string): Promise<AiContentVariant | undefined> {
+    const [variant] = await db.select().from(aiContentVariants).where(eq(aiContentVariants.id, id));
+    return variant;
+  }
+
+  async createAiContentVariant(data: InsertAiContentVariant): Promise<AiContentVariant> {
+    const [newVariant] = await db.insert(aiContentVariants).values(data).returning();
+    return newVariant;
+  }
+
+  async updateAiContentVariant(id: string, data: Partial<InsertAiContentVariant>): Promise<AiContentVariant | undefined> {
+    const [updated] = await db.update(aiContentVariants)
+      .set(data)
+      .where(eq(aiContentVariants.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAiContentVariant(id: string): Promise<void> {
+    await db.delete(aiContentVariants).where(eq(aiContentVariants.id, id));
+  }
+
+  // AI Optimization Runs
+  async getAiOptimizationRuns(websiteId?: string): Promise<AiOptimizationRun[]> {
+    if (websiteId) {
+      return db.select().from(aiOptimizationRuns)
+        .where(eq(aiOptimizationRuns.websiteId, websiteId))
+        .orderBy(desc(aiOptimizationRuns.startedAt));
+    }
+    return db.select().from(aiOptimizationRuns).orderBy(desc(aiOptimizationRuns.startedAt));
+  }
+
+  async createAiOptimizationRun(data: InsertAiOptimizationRun): Promise<AiOptimizationRun> {
+    const [newRun] = await db.insert(aiOptimizationRuns).values(data).returning();
+    return newRun;
+  }
+
+  async updateAiOptimizationRun(id: string, data: Partial<AiOptimizationRun>): Promise<AiOptimizationRun | undefined> {
+    const [updated] = await db.update(aiOptimizationRuns)
+      .set(data)
+      .where(eq(aiOptimizationRuns.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Sector Profiles
+  async getSectorProfiles(websiteId?: string): Promise<SectorProfile[]> {
+    if (websiteId) {
+      return db.select().from(sectorProfiles)
+        .where(eq(sectorProfiles.websiteId, websiteId))
+        .orderBy(desc(sectorProfiles.createdAt));
+    }
+    return db.select().from(sectorProfiles).orderBy(desc(sectorProfiles.createdAt));
+  }
+
+  async getSectorProfile(id: string): Promise<SectorProfile | undefined> {
+    const [profile] = await db.select().from(sectorProfiles).where(eq(sectorProfiles.id, id));
+    return profile;
+  }
+
+  async createSectorProfile(data: InsertSectorProfile): Promise<SectorProfile> {
+    const [newProfile] = await db.insert(sectorProfiles).values(data).returning();
+    return newProfile;
+  }
+
+  async updateSectorProfile(id: string, data: Partial<InsertSectorProfile>): Promise<SectorProfile | undefined> {
+    const [updated] = await db.update(sectorProfiles)
+      .set(data)
+      .where(eq(sectorProfiles.id, id))
+      .returning();
+    return updated;
+  }
+
+  // AI Generated Images
+  async getAiGeneratedImages(websiteId?: string): Promise<AiGeneratedImage[]> {
+    if (websiteId) {
+      return db.select().from(aiGeneratedImages)
+        .where(eq(aiGeneratedImages.websiteId, websiteId))
+        .orderBy(desc(aiGeneratedImages.createdAt));
+    }
+    return db.select().from(aiGeneratedImages).orderBy(desc(aiGeneratedImages.createdAt));
+  }
+
+  async createAiGeneratedImage(data: InsertAiGeneratedImage): Promise<AiGeneratedImage> {
+    const [newImage] = await db.insert(aiGeneratedImages).values(data).returning();
+    return newImage;
+  }
+
+  async deleteAiGeneratedImage(id: string): Promise<void> {
+    await db.delete(aiGeneratedImages).where(eq(aiGeneratedImages.id, id));
+  }
+
+  // AI Budget Settings
+  async getAiBudgetSettings(websiteId?: string): Promise<AiBudgetSettings | undefined> {
+    if (websiteId) {
+      const [settings] = await db.select().from(aiBudgetSettings)
+        .where(eq(aiBudgetSettings.websiteId, websiteId));
+      return settings;
+    }
+    const [settings] = await db.select().from(aiBudgetSettings).limit(1);
+    return settings;
+  }
+
+  async createAiBudgetSettings(data: InsertAiBudgetSettings): Promise<AiBudgetSettings> {
+    const [newSettings] = await db.insert(aiBudgetSettings).values(data).returning();
+    return newSettings;
+  }
+
+  async updateAiBudgetSettings(id: string, data: Partial<InsertAiBudgetSettings>): Promise<AiBudgetSettings | undefined> {
+    const [updated] = await db.update(aiBudgetSettings)
+      .set(data)
+      .where(eq(aiBudgetSettings.id, id))
       .returning();
     return updated;
   }
