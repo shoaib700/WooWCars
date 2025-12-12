@@ -1004,5 +1004,87 @@ export async function registerRoutes(
     }
   });
 
+  // SEO Website Management
+  app.get("/api/seo/websites", requireAdmin, async (req, res) => {
+    try {
+      const websites = await storage.getSeoWebsites();
+      res.json(websites);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch websites" });
+    }
+  });
+
+  app.post("/api/seo/websites", requireAdmin, async (req, res) => {
+    try {
+      const { url, displayName, industry, targetKeywords, priority } = req.body;
+      
+      if (!url || !displayName) {
+        return res.status(400).json({ error: "URL and display name are required" });
+      }
+
+      const website = await storage.createSeoWebsite({
+        url,
+        displayName,
+        industry: industry || null,
+        targetKeywords: targetKeywords || [],
+        priority: priority || 1,
+        status: 'active',
+      });
+      
+      res.json(website);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create website" });
+    }
+  });
+
+  app.patch("/api/seo/websites/:id", requireAdmin, async (req, res) => {
+    try {
+      const website = await storage.updateSeoWebsite(req.params.id, req.body);
+      if (!website) {
+        return res.status(404).json({ error: "Website not found" });
+      }
+      res.json(website);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update website" });
+    }
+  });
+
+  app.delete("/api/seo/websites/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteSeoWebsite(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete website" });
+    }
+  });
+
+  app.post("/api/seo/websites/:id/run", requireAdmin, async (req, res) => {
+    try {
+      const website = await storage.getSeoWebsite(req.params.id);
+      if (!website) {
+        return res.status(404).json({ error: "Website not found" });
+      }
+      
+      // Update last run time
+      await storage.updateSeoWebsite(req.params.id, {
+        lastRunAt: new Date(),
+        totalTasks: (website.totalTasks || 0) + 1,
+      });
+      
+      // Log the SEO run activity
+      await storage.createSeoActivityLog({
+        taskType: 'website_promotion',
+        action: `Running SEO for ${website.displayName}`,
+        description: `Started SEO campaign for ${website.url}`,
+        status: 'success',
+        details: JSON.stringify({ websiteId: website.id, url: website.url }),
+      });
+      
+      res.json({ success: true, message: `SEO campaign started for ${website.displayName}` });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to run SEO for website" });
+    }
+  });
+
   return httpServer;
 }
