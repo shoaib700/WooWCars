@@ -14,7 +14,8 @@ import {
   type SeoTask, type InsertSeoTask, seoTasks,
   type SeoActivityLog, type InsertSeoActivityLog, seoActivityLogs,
   type SeoAsset, type InsertSeoAsset, seoAssets,
-  type SeoMetric, type InsertSeoMetric, seoMetrics
+  type SeoMetric, type InsertSeoMetric, seoMetrics,
+  type SeoWebsite, type InsertSeoWebsite, seoWebsites
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -134,6 +135,13 @@ export interface IStorage {
   
   getSeoMetrics(): Promise<SeoMetric[]>;
   createSeoMetric(metric: InsertSeoMetric): Promise<SeoMetric>;
+  
+  // SEO Websites
+  getSeoWebsites(): Promise<SeoWebsite[]>;
+  getSeoWebsite(id: string): Promise<SeoWebsite | undefined>;
+  createSeoWebsite(website: InsertSeoWebsite): Promise<SeoWebsite>;
+  updateSeoWebsite(id: string, website: Partial<SeoWebsite>): Promise<SeoWebsite | undefined>;
+  deleteSeoWebsite(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -625,6 +633,34 @@ export class DatabaseStorage implements IStorage {
   async createSeoMetric(metric: InsertSeoMetric): Promise<SeoMetric> {
     const [newMetric] = await db.insert(seoMetrics).values(metric).returning();
     return newMetric;
+  }
+
+  // SEO Websites
+  async getSeoWebsites(): Promise<SeoWebsite[]> {
+    return db.select().from(seoWebsites).orderBy(desc(seoWebsites.createdAt));
+  }
+
+  async getSeoWebsite(id: string): Promise<SeoWebsite | undefined> {
+    const [website] = await db.select().from(seoWebsites).where(eq(seoWebsites.id, id));
+    return website;
+  }
+
+  async createSeoWebsite(website: InsertSeoWebsite): Promise<SeoWebsite> {
+    const [newWebsite] = await db.insert(seoWebsites).values(website).returning();
+    return newWebsite;
+  }
+
+  async updateSeoWebsite(id: string, website: Partial<SeoWebsite>): Promise<SeoWebsite | undefined> {
+    const [updated] = await db.update(seoWebsites)
+      .set(website)
+      .where(eq(seoWebsites.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSeoWebsite(id: string): Promise<boolean> {
+    await db.delete(seoWebsites).where(eq(seoWebsites.id, id));
+    return true;
   }
 }
 

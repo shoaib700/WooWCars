@@ -396,3 +396,42 @@ export type SeoMetric = typeof seoMetrics.$inferSelect;
 
 export const seoTaskTypeSchema = z.enum(SEO_TASK_TYPES);
 export const seoTaskStatusSchema = z.enum(SEO_TASK_STATUS);
+
+// SEO Websites table - for managing multiple websites to promote
+export const seoWebsites = pgTable("seo_websites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  url: text("url").notNull(),
+  displayName: text("display_name").notNull(),
+  industry: text("industry"),
+  targetKeywords: text("target_keywords").array(),
+  priority: integer("priority").default(1),
+  status: text("status").notNull().default('active'),
+  lastRunAt: timestamp("last_run_at"),
+  totalTasks: integer("total_tasks").default(0),
+  successfulTasks: integer("successful_tasks").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSeoWebsiteSchema = createInsertSchema(seoWebsites).omit({
+  id: true,
+  createdAt: true,
+  lastRunAt: true,
+  totalTasks: true,
+  successfulTasks: true,
+});
+export type InsertSeoWebsite = z.infer<typeof insertSeoWebsiteSchema>;
+export type SeoWebsite = typeof seoWebsites.$inferSelect;
+
+// SEO Strategies - best practices for each website
+export const SEO_STRATEGIES = [
+  'keyword_optimization',
+  'content_marketing',
+  'backlink_building',
+  'social_promotion',
+  'directory_submission',
+  'technical_audit',
+  'local_seo',
+  'competitor_analysis'
+] as const;
+
+export const seoStrategySchema = z.enum(SEO_STRATEGIES);
