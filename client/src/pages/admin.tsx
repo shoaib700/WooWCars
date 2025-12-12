@@ -11,7 +11,8 @@ import {
   Search, UserPlus, Truck, PoundSterling, Tag, Plus, Trash2,
   FileText, Check, X, AlertTriangle, Shield, LogOut,
   Zap, Activity, TrendingUp, Play, Pause, Eye, BarChart3, Globe,
-  Edit2, PauseCircle, Calendar
+  Edit2, PauseCircle, Calendar, Target, Megaphone, Share2, Link2, ExternalLink,
+  Facebook, Twitter, Linkedin, Instagram, Send, Sparkles
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -45,8 +46,8 @@ import {
 
 import { useToast } from "@/hooks/use-toast";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
-import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset, SeoBlog, AdAccount, AdCampaign, AdCampaignMetric } from "@shared/schema";
-import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS, AD_PLATFORMS, CAMPAIGN_TYPES } from "@shared/schema";
+import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset, SeoBlog, AdAccount, AdCampaign, AdCampaignMetric, DirectorySubmission, SocialPost, BacklinkOpportunity, FreeListing, TrafficChannel } from "@shared/schema";
+import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS, AD_PLATFORMS, CAMPAIGN_TYPES, BUSINESS_DIRECTORIES, FREE_LISTING_SITES, SOCIAL_PLATFORMS } from "@shared/schema";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -261,6 +262,30 @@ export default function AdminDashboard() {
   const [newCampaignType, setNewCampaignType] = useState("");
   const [newCampaignBudget, setNewCampaignBudget] = useState("");
   const [newCampaignKeywords, setNewCampaignKeywords] = useState("");
+
+  // Traffic Attraction state
+  const [showAddDirectory, setShowAddDirectory] = useState(false);
+  const [showAddSocialPost, setShowAddSocialPost] = useState(false);
+  const [showAddBacklink, setShowAddBacklink] = useState(false);
+  const [showAddFreeListing, setShowAddFreeListing] = useState(false);
+  // Directory form fields
+  const [newDirectoryName, setNewDirectoryName] = useState("");
+  const [newDirectoryUrl, setNewDirectoryUrl] = useState("");
+  const [newDirectoryCategory, setNewDirectoryCategory] = useState("");
+  // Social post form fields
+  const [newSocialPlatform, setNewSocialPlatform] = useState("");
+  const [newSocialContent, setNewSocialContent] = useState("");
+  const [newSocialHashtags, setNewSocialHashtags] = useState("");
+  // Backlink form fields
+  const [newBacklinkUrl, setNewBacklinkUrl] = useState("");
+  const [newBacklinkDomain, setNewBacklinkDomain] = useState("");
+  const [newBacklinkAuthority, setNewBacklinkAuthority] = useState("");
+  const [newBacklinkEmail, setNewBacklinkEmail] = useState("");
+  // Free listing form fields
+  const [newListingSite, setNewListingSite] = useState("");
+  const [newListingTitle, setNewListingTitle] = useState("");
+  const [newListingDescription, setNewListingDescription] = useState("");
+  const [newListingCategory, setNewListingCategory] = useState("");
 
   // Timer for countdown updates
   useEffect(() => {
@@ -576,6 +601,57 @@ export default function AdminDashboard() {
       return res.json();
     },
     refetchInterval: 60000,
+  });
+
+  // Traffic Attraction queries
+  const { data: directorySubmissions = [], refetch: refetchDirectories } = useQuery<DirectorySubmission[]>({
+    queryKey: ["/api/traffic/directories"],
+    queryFn: async () => {
+      const res = await fetch("/api/traffic/directories");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: socialPosts = [], refetch: refetchSocialPosts } = useQuery<SocialPost[]>({
+    queryKey: ["/api/traffic/social-posts"],
+    queryFn: async () => {
+      const res = await fetch("/api/traffic/social-posts");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: backlinkOpportunities = [], refetch: refetchBacklinks } = useQuery<BacklinkOpportunity[]>({
+    queryKey: ["/api/traffic/backlinks"],
+    queryFn: async () => {
+      const res = await fetch("/api/traffic/backlinks");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: freeListings = [], refetch: refetchFreeListings } = useQuery<FreeListing[]>({
+    queryKey: ["/api/traffic/free-listings"],
+    queryFn: async () => {
+      const res = await fetch("/api/traffic/free-listings");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: trafficChannels = [], refetch: refetchTrafficChannels } = useQuery<TrafficChannel[]>({
+    queryKey: ["/api/traffic/channels"],
+    queryFn: async () => {
+      const res = await fetch("/api/traffic/channels");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
   });
 
   // SEO Website state
@@ -1331,6 +1407,188 @@ export default function AdminDashboard() {
     },
   });
 
+  // Traffic Attraction mutations
+  const addDirectorySubmissionMutation = useMutation({
+    mutationFn: async (data: { directoryName: string; directoryUrl: string; category?: string }) => {
+      const res = await fetch("/api/traffic/directories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, submissionStatus: 'pending' }),
+      });
+      if (!res.ok) throw new Error("Failed to add directory");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/directories"] });
+      setShowAddDirectory(false);
+      setNewDirectoryName("");
+      setNewDirectoryUrl("");
+      setNewDirectoryCategory("");
+      toast({ title: "Directory Added", description: "Directory submission queued" });
+    },
+  });
+
+  const submitDirectoryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/traffic/directories/${id}/submit`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to submit to directory");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/directories"] });
+      toast({ title: "Submitted", description: "Directory submission sent" });
+    },
+  });
+
+  const deleteDirectoryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/traffic/directories/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete directory");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/directories"] });
+      toast({ title: "Directory Removed" });
+    },
+  });
+
+  const addSocialPostMutation = useMutation({
+    mutationFn: async (data: { platform: string; content: string; hashtags?: string[] }) => {
+      const res = await fetch("/api/traffic/social-posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, status: 'draft' }),
+      });
+      if (!res.ok) throw new Error("Failed to add social post");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/social-posts"] });
+      setShowAddSocialPost(false);
+      setNewSocialPlatform("");
+      setNewSocialContent("");
+      setNewSocialHashtags("");
+      toast({ title: "Social Post Created", description: "Post saved as draft" });
+    },
+  });
+
+  const generateSocialPostsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/traffic/social-posts/generate", { method: "POST" });
+      if (!res.ok) throw new Error("Failed to generate posts");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/social-posts"] });
+      toast({ title: "Posts Generated", description: "Social posts created for all platforms" });
+    },
+  });
+
+  const deleteSocialPostMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/traffic/social-posts/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete post");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/social-posts"] });
+      toast({ title: "Post Deleted" });
+    },
+  });
+
+  const addBacklinkMutation = useMutation({
+    mutationFn: async (data: { targetUrl: string; targetDomain: string; domainAuthority?: number; contactEmail?: string }) => {
+      const res = await fetch("/api/traffic/backlinks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, outreachStatus: 'identified' }),
+      });
+      if (!res.ok) throw new Error("Failed to add backlink");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/backlinks"] });
+      setShowAddBacklink(false);
+      setNewBacklinkUrl("");
+      setNewBacklinkDomain("");
+      setNewBacklinkAuthority("");
+      setNewBacklinkEmail("");
+      toast({ title: "Backlink Added", description: "Backlink opportunity tracked" });
+    },
+  });
+
+  const updateBacklinkStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await fetch(`/api/traffic/backlinks/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ outreachStatus: status }),
+      });
+      if (!res.ok) throw new Error("Failed to update backlink status");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/backlinks"] });
+      toast({ title: "Status Updated" });
+    },
+  });
+
+  const deleteBacklinkMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/traffic/backlinks/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete backlink");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/backlinks"] });
+      toast({ title: "Backlink Removed" });
+    },
+  });
+
+  const addFreeListingMutation = useMutation({
+    mutationFn: async (data: { siteName: string; siteUrl: string; listingTitle: string; listingDescription?: string; category?: string }) => {
+      const res = await fetch("/api/traffic/free-listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, status: 'pending' }),
+      });
+      if (!res.ok) throw new Error("Failed to add free listing");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/free-listings"] });
+      setShowAddFreeListing(false);
+      setNewListingSite("");
+      setNewListingTitle("");
+      setNewListingDescription("");
+      setNewListingCategory("");
+      toast({ title: "Free Listing Added", description: "Listing saved" });
+    },
+  });
+
+  const deleteFreeListingMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/traffic/free-listings/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete listing");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/free-listings"] });
+      toast({ title: "Listing Removed" });
+    },
+  });
+
+  const generateTrafficContentMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/traffic/generate-content", { method: "POST" });
+      if (!res.ok) throw new Error("Failed to generate content");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/directories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/social-posts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/traffic/backlinks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/blogs"] });
+      toast({ title: "Content Generated", description: "Traffic content created successfully" });
+    },
+  });
+
   // Helper functions
   const getDriverName = (id: string) => drivers.find(d => d.id === id)?.name || "Unknown";
   const getVehicleInfo = (id: string) => {
@@ -1565,6 +1823,9 @@ export default function AdminDashboard() {
             </TabsTrigger>
             <TabsTrigger value="seo" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-seo">
               <Zap className="w-4 h-4 mr-2" /> Auto SEO
+            </TabsTrigger>
+            <TabsTrigger value="traffic" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-traffic">
+              <Target className="w-4 h-4 mr-2" /> Traffic Attraction
             </TabsTrigger>
           </TabsList>
 
@@ -4277,6 +4538,440 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* TRAFFIC ATTRACTION TAB */}
+          <TabsContent value="traffic" className="space-y-6" data-testid="traffic-tab-content">
+            {/* Generate Traffic Content CTA */}
+            <Card className="bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-purple-500/30" data-testid="card-generate-traffic">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-full bg-purple-500/20 flex items-center justify-center">
+                      <Sparkles className="w-7 h-7 text-purple-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-white">Generate Traffic Content</h3>
+                      <p className="text-white/60">Auto-create 1 blog post, 5 social posts, and identify 3 backlink opportunities</p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => generateTrafficContentMutation.mutate()}
+                    disabled={generateTrafficContentMutation.isPending}
+                    className="bg-purple-500 hover:bg-purple-600 text-white font-bold px-8 py-3 text-lg"
+                    data-testid="button-generate-traffic-content"
+                  >
+                    <Sparkles className="w-5 h-5 mr-2" />
+                    {generateTrafficContentMutation.isPending ? "Generating..." : "Generate Now"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Traffic Overview Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              <Card className="bg-blue-500/10 border-blue-500/30" data-testid="card-traffic-channels">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                    <Activity className="w-5 h-5 text-blue-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-blue-400" data-testid="text-channels-count">{trafficChannels.length}</div>
+                    <div className="text-xs text-blue-400/70">CHANNELS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-green-500/10 border-green-500/30" data-testid="card-traffic-directories">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                    <Globe className="w-5 h-5 text-green-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-green-400" data-testid="text-directories-count">{directorySubmissions.length}</div>
+                    <div className="text-xs text-green-400/70">DIRECTORIES</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-purple-500/10 border-purple-500/30" data-testid="card-traffic-social">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
+                    <Share2 className="w-5 h-5 text-purple-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-purple-400" data-testid="text-social-posts-count">{socialPosts.length}</div>
+                    <div className="text-xs text-purple-400/70">SOCIAL POSTS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-orange-500/10 border-orange-500/30" data-testid="card-traffic-backlinks">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center">
+                    <Link2 className="w-5 h-5 text-orange-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-orange-400" data-testid="text-backlinks-count">{backlinkOpportunities.length}</div>
+                    <div className="text-xs text-orange-400/70">BACKLINKS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-pink-500/10 border-pink-500/30" data-testid="card-traffic-listings">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-pink-500/20 flex items-center justify-center">
+                    <FileText className="w-5 h-5 text-pink-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-pink-400" data-testid="text-listings-count">{freeListings.length}</div>
+                    <div className="text-xs text-pink-400/70">FREE LISTINGS</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-yellow-500/10 border-yellow-500/30" data-testid="card-traffic-monthly">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                    <TrendingUp className="w-5 h-5 text-yellow-400" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-yellow-400" data-testid="text-monthly-traffic">
+                      {trafficChannels.reduce((sum, c) => sum + (c.totalVisits || 0), 0)}
+                    </div>
+                    <div className="text-xs text-yellow-400/70">MONTHLY VISITS</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Directory Submissions Section */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-directory-submissions">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Globe className="w-5 h-5 text-green-400" />
+                    Directory Submissions
+                  </CardTitle>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowAddDirectory(true)}
+                    className="bg-green-500 hover:bg-green-600 text-white"
+                    data-testid="button-add-directory"
+                  >
+                    <Plus className="w-4 h-4 mr-1" /> Add Directory
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-3 max-h-96 overflow-y-auto">
+                  {BUSINESS_DIRECTORIES.map((dir, index) => {
+                    const submission = directorySubmissions.find(d => d.directoryName === dir.name);
+                    return (
+                      <div key={index} className="p-3 bg-white/5 rounded-lg border border-white/10 flex items-center justify-between" data-testid={`directory-row-${index}`}>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-white">{dir.name}</span>
+                            <Badge className={`text-xs ${
+                              submission?.submissionStatus === 'approved' ? 'bg-green-500/20 text-green-400' :
+                              submission?.submissionStatus === 'submitted' ? 'bg-blue-500/20 text-blue-400' :
+                              'bg-gray-500/20 text-gray-400'
+                            }`}>
+                              {submission?.submissionStatus || 'not listed'}
+                            </Badge>
+                            {dir.priority === 1 && <Badge className="bg-yellow-500/20 text-yellow-400 text-xs">Priority</Badge>}
+                          </div>
+                          <p className="text-sm text-white/60">{dir.url}</p>
+                          {submission?.submittedAt && (
+                            <p className="text-xs text-white/40 mt-1">Submitted: {format(new Date(submission.submittedAt), 'MMM d, yyyy')}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          {!submission ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-green-500/30 text-green-400 hover:bg-green-500/20"
+                              onClick={() => addDirectorySubmissionMutation.mutate({ directoryName: dir.name, directoryUrl: dir.url })}
+                              data-testid={`button-submit-directory-${index}`}
+                            >
+                              <Send className="w-4 h-4 mr-1" /> Submit
+                            </Button>
+                          ) : submission.listingUrl ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-blue-500/30 text-blue-400 hover:bg-blue-500/20"
+                              onClick={() => window.open(submission.listingUrl!, '_blank')}
+                              data-testid={`button-view-listing-${index}`}
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                              onClick={() => deleteDirectoryMutation.mutate(submission.id)}
+                              data-testid={`button-delete-directory-${index}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+
+              {/* Social Media Posts Section */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-social-posts">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Share2 className="w-5 h-5 text-purple-400" />
+                    Social Media Posts
+                  </CardTitle>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => generateSocialPostsMutation.mutate()}
+                      disabled={generateSocialPostsMutation.isPending}
+                      className="bg-purple-500 hover:bg-purple-600 text-white"
+                      data-testid="button-generate-social-posts"
+                    >
+                      <Sparkles className="w-4 h-4 mr-1" /> Generate Posts
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setShowAddSocialPost(true)}
+                      className="bg-blue-500 hover:bg-blue-600 text-white"
+                      data-testid="button-add-social-post"
+                    >
+                      <Plus className="w-4 h-4 mr-1" /> Add Post
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3 max-h-96 overflow-y-auto">
+                  {socialPosts.length === 0 ? (
+                    <div className="text-center py-8 text-white/60">
+                      <Share2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No social posts yet</p>
+                      <p className="text-sm">Generate posts to share on social media</p>
+                    </div>
+                  ) : (
+                    socialPosts.map((post) => (
+                      <div key={post.id} className="p-3 bg-white/5 rounded-lg border border-white/10" data-testid={`social-post-${post.id}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-2">
+                              {post.platform === 'facebook' && <Facebook className="w-4 h-4 text-blue-500" />}
+                              {post.platform === 'twitter' && <Twitter className="w-4 h-4 text-sky-400" />}
+                              {post.platform === 'linkedin' && <Linkedin className="w-4 h-4 text-blue-600" />}
+                              {post.platform === 'instagram' && <Instagram className="w-4 h-4 text-pink-500" />}
+                              <span className="text-white capitalize">{post.platform}</span>
+                              <Badge className={`text-xs ${
+                                post.status === 'posted' ? 'bg-green-500/20 text-green-400' :
+                                post.status === 'scheduled' ? 'bg-blue-500/20 text-blue-400' :
+                                'bg-gray-500/20 text-gray-400'
+                              }`}>
+                                {post.status}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-white/80 line-clamp-2">{post.content}</p>
+                            {post.hashtags && post.hashtags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {post.hashtags.map((tag, i) => (
+                                  <span key={i} className="text-xs text-purple-400">#{tag}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                            onClick={() => deleteSocialPostMutation.mutate(post.id)}
+                            data-testid={`button-delete-social-${post.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Backlink Opportunities Section */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-backlinks">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Link2 className="w-5 h-5 text-orange-400" />
+                    Backlink Opportunities
+                  </CardTitle>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowAddBacklink(true)}
+                    className="bg-orange-500 hover:bg-orange-600 text-white"
+                    data-testid="button-add-backlink"
+                  >
+                    <Plus className="w-4 h-4 mr-1" /> Add Backlink
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-3 max-h-96 overflow-y-auto">
+                  {backlinkOpportunities.length === 0 ? (
+                    <div className="text-center py-8 text-white/60">
+                      <Link2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No backlink opportunities yet</p>
+                      <p className="text-sm">Add or generate backlink opportunities</p>
+                    </div>
+                  ) : (
+                    backlinkOpportunities.map((backlink) => (
+                      <div key={backlink.id} className="p-3 bg-white/5 rounded-lg border border-white/10" data-testid={`backlink-row-${backlink.id}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-medium text-white">{backlink.targetDomain}</span>
+                              {backlink.domainAuthority && (
+                                <Badge className="bg-purple-500/20 text-purple-400 text-xs">DA: {backlink.domainAuthority}</Badge>
+                              )}
+                              <Badge className={`text-xs ${
+                                backlink.outreachStatus === 'acquired' ? 'bg-green-500/20 text-green-400' :
+                                backlink.outreachStatus === 'responded' ? 'bg-blue-500/20 text-blue-400' :
+                                backlink.outreachStatus === 'contacted' ? 'bg-yellow-500/20 text-yellow-400' :
+                                'bg-gray-500/20 text-gray-400'
+                              }`}>
+                                {backlink.outreachStatus}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-white/60 truncate">{backlink.targetUrl}</p>
+                            {backlink.contactEmail && (
+                              <p className="text-xs text-white/40 mt-1">Contact: {backlink.contactEmail}</p>
+                            )}
+                          </div>
+                          <div className="flex gap-1">
+                            <Select
+                              value={backlink.outreachStatus}
+                              onValueChange={(status) => updateBacklinkStatusMutation.mutate({ id: backlink.id, status })}
+                            >
+                              <SelectTrigger className="w-[110px] h-8 bg-white/5 border-white/10 text-white text-xs" data-testid={`select-backlink-status-${backlink.id}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="bg-zinc-900 border-zinc-800">
+                                <SelectItem value="identified">Identified</SelectItem>
+                                <SelectItem value="contacted">Contacted</SelectItem>
+                                <SelectItem value="responded">Responded</SelectItem>
+                                <SelectItem value="acquired">Acquired</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-red-500/30 text-red-400 hover:bg-red-500/20 h-8"
+                              onClick={() => deleteBacklinkMutation.mutate(backlink.id)}
+                              data-testid={`button-delete-backlink-${backlink.id}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Free Listings Section */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-free-listings">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-pink-400" />
+                    Free Listings
+                  </CardTitle>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowAddFreeListing(true)}
+                    className="bg-pink-500 hover:bg-pink-600 text-white"
+                    data-testid="button-add-free-listing"
+                  >
+                    <Plus className="w-4 h-4 mr-1" /> Add Listing
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-3 max-h-96 overflow-y-auto">
+                  {FREE_LISTING_SITES.map((site, index) => {
+                    const listing = freeListings.find(l => l.siteName === site.name);
+                    return (
+                      <div key={index} className="p-3 bg-white/5 rounded-lg border border-white/10 flex items-center justify-between" data-testid={`listing-row-${index}`}>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-white">{site.name}</span>
+                            <Badge className={`text-xs ${
+                              listing?.status === 'active' ? 'bg-green-500/20 text-green-400' :
+                              listing?.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400' :
+                              'bg-gray-500/20 text-gray-400'
+                            }`}>
+                              {listing?.status || 'not listed'}
+                            </Badge>
+                            <Badge className="bg-white/10 text-white/60 text-xs">{site.category}</Badge>
+                          </div>
+                          <p className="text-sm text-white/60">{site.url}</p>
+                          {listing && (
+                            <div className="flex gap-4 mt-1 text-xs text-white/40">
+                              <span>Views: {listing.views || 0}</span>
+                              <span>Clicks: {listing.clicks || 0}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          {!listing ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-pink-500/30 text-pink-400 hover:bg-pink-500/20"
+                              onClick={() => {
+                                setNewListingSite(site.name);
+                                setShowAddFreeListing(true);
+                              }}
+                              data-testid={`button-create-listing-${index}`}
+                            >
+                              <Plus className="w-4 h-4 mr-1" /> Create
+                            </Button>
+                          ) : listing.listingUrl ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-blue-500/30 text-blue-400 hover:bg-blue-500/20"
+                              onClick={() => window.open(listing.listingUrl!, '_blank')}
+                              data-testid={`button-view-free-listing-${index}`}
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                              onClick={() => deleteFreeListingMutation.mutate(listing.id)}
+                              data-testid={`button-delete-listing-${index}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
         </Tabs>
 
         {/* Create Booking Modal */}
@@ -5479,6 +6174,394 @@ export default function AdminDashboard() {
                 >
                   <Plus className="w-4 h-4 mr-1" />
                   {createAdCampaignMutation.isPending ? "Creating..." : "Create Campaign"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Directory Submission Dialog */}
+        <Dialog open={showAddDirectory} onOpenChange={(open) => {
+          setShowAddDirectory(open);
+          if (!open) {
+            setNewDirectoryName("");
+            setNewDirectoryUrl("");
+            setNewDirectoryCategory("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Globe className="w-5 h-5 text-green-400" />
+                Add Directory Submission
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Directory Name *</label>
+                <Input
+                  value={newDirectoryName}
+                  onChange={(e) => setNewDirectoryName(e.target.value)}
+                  placeholder="Enter directory name..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-directory-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Directory URL *</label>
+                <Input
+                  value={newDirectoryUrl}
+                  onChange={(e) => setNewDirectoryUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-directory-url"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Category</label>
+                <Input
+                  value={newDirectoryCategory}
+                  onChange={(e) => setNewDirectoryCategory(e.target.value)}
+                  placeholder="Business, Transport, Local..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-directory-category"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowAddDirectory(false);
+                    setNewDirectoryName("");
+                    setNewDirectoryUrl("");
+                    setNewDirectoryCategory("");
+                  }}
+                  data-testid="button-cancel-directory"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-green-600 text-white hover:bg-green-700"
+                  onClick={() => {
+                    if (newDirectoryName && newDirectoryUrl) {
+                      addDirectorySubmissionMutation.mutate({
+                        directoryName: newDirectoryName,
+                        directoryUrl: newDirectoryUrl,
+                        category: newDirectoryCategory || undefined,
+                      });
+                    }
+                  }}
+                  disabled={addDirectorySubmissionMutation.isPending || !newDirectoryName || !newDirectoryUrl}
+                  data-testid="button-submit-directory"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  {addDirectorySubmissionMutation.isPending ? "Adding..." : "Add Directory"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Social Post Dialog */}
+        <Dialog open={showAddSocialPost} onOpenChange={(open) => {
+          setShowAddSocialPost(open);
+          if (!open) {
+            setNewSocialPlatform("");
+            setNewSocialContent("");
+            setNewSocialHashtags("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Share2 className="w-5 h-5 text-purple-400" />
+                Create Social Post
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Platform *</label>
+                <Select value={newSocialPlatform} onValueChange={setNewSocialPlatform}>
+                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-social-platform">
+                    <SelectValue placeholder="Select platform" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                    {SOCIAL_PLATFORMS.map(platform => (
+                      <SelectItem key={platform} value={platform}>
+                        <span className="flex items-center gap-2">
+                          {platform === 'facebook' && <Facebook className="w-4 h-4 text-blue-500" />}
+                          {platform === 'twitter' && <Twitter className="w-4 h-4 text-sky-400" />}
+                          {platform === 'linkedin' && <Linkedin className="w-4 h-4 text-blue-600" />}
+                          {platform === 'instagram' && <Instagram className="w-4 h-4 text-pink-500" />}
+                          {platform.charAt(0).toUpperCase() + platform.slice(1)}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Content *</label>
+                <Textarea
+                  value={newSocialContent}
+                  onChange={(e) => setNewSocialContent(e.target.value)}
+                  placeholder="Write your post content..."
+                  className="bg-white/5 border-white/10 min-h-[100px]"
+                  data-testid="input-social-content"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Hashtags (comma separated)</label>
+                <Input
+                  value={newSocialHashtags}
+                  onChange={(e) => setNewSocialHashtags(e.target.value)}
+                  placeholder="taxi, london, airport, transport..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-social-hashtags"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowAddSocialPost(false);
+                    setNewSocialPlatform("");
+                    setNewSocialContent("");
+                    setNewSocialHashtags("");
+                  }}
+                  data-testid="button-cancel-social"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-purple-600 text-white hover:bg-purple-700"
+                  onClick={() => {
+                    if (newSocialPlatform && newSocialContent) {
+                      addSocialPostMutation.mutate({
+                        platform: newSocialPlatform,
+                        content: newSocialContent,
+                        hashtags: newSocialHashtags ? newSocialHashtags.split(',').map(h => h.trim()) : undefined,
+                      });
+                    }
+                  }}
+                  disabled={addSocialPostMutation.isPending || !newSocialPlatform || !newSocialContent}
+                  data-testid="button-create-social"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  {addSocialPostMutation.isPending ? "Creating..." : "Create Post"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Backlink Dialog */}
+        <Dialog open={showAddBacklink} onOpenChange={(open) => {
+          setShowAddBacklink(open);
+          if (!open) {
+            setNewBacklinkUrl("");
+            setNewBacklinkDomain("");
+            setNewBacklinkAuthority("");
+            setNewBacklinkEmail("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Link2 className="w-5 h-5 text-orange-400" />
+                Add Backlink Opportunity
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Target Domain *</label>
+                <Input
+                  value={newBacklinkDomain}
+                  onChange={(e) => setNewBacklinkDomain(e.target.value)}
+                  placeholder="example.com"
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-backlink-domain"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Target URL *</label>
+                <Input
+                  value={newBacklinkUrl}
+                  onChange={(e) => setNewBacklinkUrl(e.target.value)}
+                  placeholder="https://example.com/page"
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-backlink-url"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Domain Authority (0-100)</label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={newBacklinkAuthority}
+                  onChange={(e) => setNewBacklinkAuthority(e.target.value)}
+                  placeholder="50"
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-backlink-authority"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Contact Email</label>
+                <Input
+                  type="email"
+                  value={newBacklinkEmail}
+                  onChange={(e) => setNewBacklinkEmail(e.target.value)}
+                  placeholder="contact@example.com"
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-backlink-email"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowAddBacklink(false);
+                    setNewBacklinkUrl("");
+                    setNewBacklinkDomain("");
+                    setNewBacklinkAuthority("");
+                    setNewBacklinkEmail("");
+                  }}
+                  data-testid="button-cancel-backlink"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-orange-600 text-white hover:bg-orange-700"
+                  onClick={() => {
+                    if (newBacklinkDomain && newBacklinkUrl) {
+                      addBacklinkMutation.mutate({
+                        targetDomain: newBacklinkDomain,
+                        targetUrl: newBacklinkUrl,
+                        domainAuthority: newBacklinkAuthority ? parseInt(newBacklinkAuthority) : undefined,
+                        contactEmail: newBacklinkEmail || undefined,
+                      });
+                    }
+                  }}
+                  disabled={addBacklinkMutation.isPending || !newBacklinkDomain || !newBacklinkUrl}
+                  data-testid="button-add-backlink"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  {addBacklinkMutation.isPending ? "Adding..." : "Add Backlink"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Free Listing Dialog */}
+        <Dialog open={showAddFreeListing} onOpenChange={(open) => {
+          setShowAddFreeListing(open);
+          if (!open) {
+            setNewListingSite("");
+            setNewListingTitle("");
+            setNewListingDescription("");
+            setNewListingCategory("");
+          }
+        }}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-pink-400" />
+                Create Free Listing
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Listing Site *</label>
+                <Select value={newListingSite} onValueChange={setNewListingSite}>
+                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-listing-site">
+                    <SelectValue placeholder="Select site" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                    {FREE_LISTING_SITES.map(site => (
+                      <SelectItem key={site.name} value={site.name}>
+                        {site.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Listing Title *</label>
+                <Input
+                  value={newListingTitle}
+                  onChange={(e) => setNewListingTitle(e.target.value)}
+                  placeholder="Enter listing title..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-listing-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Description</label>
+                <Textarea
+                  value={newListingDescription}
+                  onChange={(e) => setNewListingDescription(e.target.value)}
+                  placeholder="Describe your service..."
+                  className="bg-white/5 border-white/10 min-h-[100px]"
+                  data-testid="input-listing-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Category</label>
+                <Input
+                  value={newListingCategory}
+                  onChange={(e) => setNewListingCategory(e.target.value)}
+                  placeholder="Transport, Services..."
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-listing-category"
+                />
+              </div>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowAddFreeListing(false);
+                    setNewListingSite("");
+                    setNewListingTitle("");
+                    setNewListingDescription("");
+                    setNewListingCategory("");
+                  }}
+                  data-testid="button-cancel-listing"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-pink-600 text-white hover:bg-pink-700"
+                  onClick={() => {
+                    const site = FREE_LISTING_SITES.find(s => s.name === newListingSite);
+                    if (newListingSite && newListingTitle && site) {
+                      addFreeListingMutation.mutate({
+                        siteName: newListingSite,
+                        siteUrl: site.url,
+                        listingTitle: newListingTitle,
+                        listingDescription: newListingDescription || undefined,
+                        category: newListingCategory || undefined,
+                      });
+                    }
+                  }}
+                  disabled={addFreeListingMutation.isPending || !newListingSite || !newListingTitle}
+                  data-testid="button-create-listing"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  {addFreeListingMutation.isPending ? "Creating..." : "Create Listing"}
                 </Button>
               </div>
             </div>
