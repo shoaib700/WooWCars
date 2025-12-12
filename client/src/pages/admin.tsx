@@ -10,7 +10,7 @@ import {
   CheckCircle2, XCircle, RefreshCw,
   Search, UserPlus, Truck, PoundSterling, Tag, Plus, Trash2,
   FileText, Check, X, AlertTriangle, Shield, LogOut,
-  Zap, Activity, TrendingUp, Play, Pause, Eye, BarChart3
+  Zap, Activity, TrendingUp, Play, Pause, Eye, BarChart3, Globe
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -485,6 +485,21 @@ export default function AdminDashboard() {
     },
     refetchInterval: 30000,
   });
+
+  const { data: seoWebsites = [], refetch: refetchSeoWebsites } = useQuery<any[]>({
+    queryKey: ["/api/seo/websites"],
+    queryFn: async () => {
+      const res = await fetch("/api/seo/websites");
+      if (!res.ok) throw new Error("Failed to fetch SEO websites");
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  // SEO Website state
+  const [newWebsiteUrl, setNewWebsiteUrl] = useState("");
+  const [newWebsiteName, setNewWebsiteName] = useState("");
+  const [newWebsiteKeywords, setNewWebsiteKeywords] = useState("");
 
   // Mutations
   const updateStatusMutation = useMutation({
@@ -985,6 +1000,54 @@ export default function AdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/seo/assets"] });
       toast({ title: "Asset Deployed", description: "SEO asset has been deployed" });
+    },
+  });
+
+  const addSeoWebsiteMutation = useMutation({
+    mutationFn: async (data: { url: string; displayName: string; targetKeywords: string[] }) => {
+      const res = await fetch("/api/seo/websites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to add website");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/websites"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/activity"] });
+      setNewWebsiteUrl("");
+      setNewWebsiteName("");
+      setNewWebsiteKeywords("");
+      toast({ title: "Website Added", description: "SEO campaign started for this website" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteSeoWebsiteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/seo/websites/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete website");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/websites"] });
+      toast({ title: "Website Removed", description: "SEO campaign stopped" });
+    },
+  });
+
+  const runSeoWebsiteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/seo/websites/${id}/run`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to run SEO");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/websites"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/seo/activity"] });
+      toast({ title: "SEO Running", description: "Building SEO for this website" });
     },
   });
 
@@ -2866,6 +2929,127 @@ export default function AdminDashboard() {
 
           {/* AUTO SEO TAB */}
           <TabsContent value="seo" className="space-y-6" data-testid="seo-tab-content">
+            {/* Website URL Bar - Add New Website */}
+            <Card className="bg-gradient-to-r from-primary/20 to-blue-500/20 border-primary/30" data-testid="card-add-website">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Globe className="w-5 h-5 text-primary" />
+                  Add Website to Promote
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="md:col-span-1">
+                    <label className="text-sm text-white/70 mb-1 block">Website Name</label>
+                    <Input
+                      placeholder="My Business"
+                      value={newWebsiteName}
+                      onChange={(e) => setNewWebsiteName(e.target.value)}
+                      className="bg-white/10 border-white/20 text-white placeholder:text-white/40"
+                      data-testid="input-website-name"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="text-sm text-white/70 mb-1 block">Website URL</label>
+                    <Input
+                      placeholder="https://example.com"
+                      value={newWebsiteUrl}
+                      onChange={(e) => setNewWebsiteUrl(e.target.value)}
+                      className="bg-white/10 border-white/20 text-white placeholder:text-white/40"
+                      data-testid="input-website-url"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <Button
+                      onClick={() => {
+                        if (newWebsiteUrl && newWebsiteName) {
+                          const keywords = newWebsiteKeywords.split(',').map(k => k.trim()).filter(k => k);
+                          addSeoWebsiteMutation.mutate({
+                            url: newWebsiteUrl,
+                            displayName: newWebsiteName,
+                            targetKeywords: keywords,
+                          });
+                        }
+                      }}
+                      disabled={!newWebsiteUrl || !newWebsiteName || addSeoWebsiteMutation.isPending}
+                      className="w-full bg-primary text-black hover:bg-primary/90 font-bold"
+                      data-testid="button-add-website"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      {addSeoWebsiteMutation.isPending ? "Adding..." : "Start SEO Campaign"}
+                    </Button>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <label className="text-sm text-white/70 mb-1 block">Target Keywords (comma separated)</label>
+                  <Input
+                    placeholder="airport transfer, london taxi, heathrow pickup"
+                    value={newWebsiteKeywords}
+                    onChange={(e) => setNewWebsiteKeywords(e.target.value)}
+                    className="bg-white/10 border-white/20 text-white placeholder:text-white/40"
+                    data-testid="input-website-keywords"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Saved Websites */}
+            {seoWebsites.length > 0 && (
+              <Card className="bg-white/5 border-white/10" data-testid="card-saved-websites">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Globe className="w-5 h-5 text-blue-400" />
+                    Saved Websites ({seoWebsites.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {seoWebsites.map((website: any) => (
+                    <div key={website.id} className="p-4 bg-white/5 rounded-lg border border-white/10 flex items-center justify-between" data-testid={`website-${website.id}`}>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <Globe className="w-4 h-4 text-primary" />
+                          <span className="font-medium text-white">{website.displayName}</span>
+                          <Badge className={`text-xs ${website.status === 'active' ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/20 text-gray-400'}`}>
+                            {website.status}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-white/60 mt-1">{website.url}</p>
+                        <div className="flex gap-4 mt-2 text-xs text-white/40">
+                          <span>Tasks: {website.totalTasks || 0}</span>
+                          <span>Last Run: {website.lastRunAt ? format(new Date(website.lastRunAt), 'MMM d, HH:mm') : 'Never'}</span>
+                          {website.targetKeywords?.length > 0 && (
+                            <span className="text-primary">Keywords: {website.targetKeywords.join(', ')}</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-primary/30 text-primary hover:bg-primary/20"
+                          onClick={() => runSeoWebsiteMutation.mutate(website.id)}
+                          disabled={runSeoWebsiteMutation.isPending}
+                          data-testid={`button-run-seo-${website.id}`}
+                        >
+                          <Zap className="w-4 h-4 mr-1" />
+                          Run SEO
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-red-500/30 text-red-400 hover:bg-red-500/20"
+                          onClick={() => deleteSeoWebsiteMutation.mutate(website.id)}
+                          data-testid={`button-delete-website-${website.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
             {/* SEO Engine Overview */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card className="bg-green-500/10 border-green-500/30" data-testid="card-seo-active">
