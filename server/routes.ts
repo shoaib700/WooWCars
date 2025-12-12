@@ -7,7 +7,9 @@ import {
   insertVehicleTypeSchema, insertPromotionSchema,
   insertVehicleSchema, insertDriverDocumentSchema, insertVehicleDocumentSchema,
   driverDocumentTypeSchema, vehicleDocumentTypeSchema, documentStatusSchema,
-  insertSeoBlogSchema, insertAdAccountSchema, insertAdCampaignSchema, insertAdCampaignMetricSchema
+  insertSeoBlogSchema, insertAdAccountSchema, insertAdCampaignSchema, insertAdCampaignMetricSchema,
+  insertDirectorySubmissionSchema, insertSocialPostSchema, insertBacklinkOpportunitySchema,
+  insertFreeListingSchema, insertTrafficChannelSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
@@ -1317,6 +1319,259 @@ export async function registerRoutes(
       res.status(201).json(metric);
     } catch (error) {
       res.status(500).json({ error: "Failed to create campaign metric" });
+    }
+  });
+
+  // Traffic Attraction API - Directory Submissions
+  app.get("/api/traffic/directories", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const submissions = await storage.getDirectorySubmissions(websiteId);
+      res.json(submissions);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch directory submissions" });
+    }
+  });
+
+  app.post("/api/traffic/directories", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertDirectorySubmissionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid directory submission data", details: parsed.error.errors });
+      }
+      const submission = await storage.createDirectorySubmission(parsed.data);
+      res.status(201).json(submission);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create directory submission" });
+    }
+  });
+
+  app.patch("/api/traffic/directories/:id", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertDirectorySubmissionSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid directory submission data", details: parsed.error.errors });
+      }
+      const submission = await storage.updateDirectorySubmission(req.params.id, parsed.data);
+      if (!submission) {
+        return res.status(404).json({ error: "Directory submission not found" });
+      }
+      res.json(submission);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update directory submission" });
+    }
+  });
+
+  app.delete("/api/traffic/directories/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteDirectorySubmission(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete directory submission" });
+    }
+  });
+
+  // Traffic Attraction API - Social Posts
+  app.get("/api/traffic/social-posts", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const posts = await storage.getSocialPosts(websiteId);
+      res.json(posts);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch social posts" });
+    }
+  });
+
+  app.post("/api/traffic/social-posts", requireAdmin, async (req, res) => {
+    try {
+      const processedBody = {
+        ...req.body,
+        scheduledFor: req.body.scheduledFor ? new Date(req.body.scheduledFor) : undefined
+      };
+      const parsed = insertSocialPostSchema.safeParse(processedBody);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid social post data", details: parsed.error.errors });
+      }
+      const post = await storage.createSocialPost(parsed.data);
+      res.status(201).json(post);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create social post" });
+    }
+  });
+
+  app.patch("/api/traffic/social-posts/:id", requireAdmin, async (req, res) => {
+    try {
+      const processedBody = {
+        ...req.body,
+        scheduledFor: req.body.scheduledFor ? new Date(req.body.scheduledFor) : undefined,
+        postedAt: req.body.postedAt ? new Date(req.body.postedAt) : undefined
+      };
+      const parsed = insertSocialPostSchema.partial().safeParse(processedBody);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid social post data", details: parsed.error.errors });
+      }
+      const post = await storage.updateSocialPost(req.params.id, parsed.data);
+      if (!post) {
+        return res.status(404).json({ error: "Social post not found" });
+      }
+      res.json(post);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update social post" });
+    }
+  });
+
+  app.delete("/api/traffic/social-posts/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteSocialPost(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete social post" });
+    }
+  });
+
+  // Traffic Attraction API - Backlink Opportunities
+  app.get("/api/traffic/backlinks", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const opportunities = await storage.getBacklinkOpportunities(websiteId);
+      res.json(opportunities);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch backlink opportunities" });
+    }
+  });
+
+  app.post("/api/traffic/backlinks", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertBacklinkOpportunitySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid backlink opportunity data", details: parsed.error.errors });
+      }
+      const opportunity = await storage.createBacklinkOpportunity(parsed.data);
+      res.status(201).json(opportunity);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create backlink opportunity" });
+    }
+  });
+
+  app.patch("/api/traffic/backlinks/:id", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertBacklinkOpportunitySchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid backlink opportunity data", details: parsed.error.errors });
+      }
+      const opportunity = await storage.updateBacklinkOpportunity(req.params.id, parsed.data);
+      if (!opportunity) {
+        return res.status(404).json({ error: "Backlink opportunity not found" });
+      }
+      res.json(opportunity);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update backlink opportunity" });
+    }
+  });
+
+  app.delete("/api/traffic/backlinks/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteBacklinkOpportunity(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete backlink opportunity" });
+    }
+  });
+
+  // Traffic Attraction API - Free Listings
+  app.get("/api/traffic/free-listings", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const listings = await storage.getFreeListings(websiteId);
+      res.json(listings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch free listings" });
+    }
+  });
+
+  app.post("/api/traffic/free-listings", requireAdmin, async (req, res) => {
+    try {
+      const processedBody = {
+        ...req.body,
+        expiresAt: req.body.expiresAt ? new Date(req.body.expiresAt) : undefined
+      };
+      const parsed = insertFreeListingSchema.safeParse(processedBody);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid free listing data", details: parsed.error.errors });
+      }
+      const listing = await storage.createFreeListing(parsed.data);
+      res.status(201).json(listing);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create free listing" });
+    }
+  });
+
+  app.patch("/api/traffic/free-listings/:id", requireAdmin, async (req, res) => {
+    try {
+      const processedBody = {
+        ...req.body,
+        expiresAt: req.body.expiresAt ? new Date(req.body.expiresAt) : undefined
+      };
+      const parsed = insertFreeListingSchema.partial().safeParse(processedBody);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid free listing data", details: parsed.error.errors });
+      }
+      const listing = await storage.updateFreeListing(req.params.id, parsed.data);
+      if (!listing) {
+        return res.status(404).json({ error: "Free listing not found" });
+      }
+      res.json(listing);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update free listing" });
+    }
+  });
+
+  app.delete("/api/traffic/free-listings/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteFreeListing(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete free listing" });
+    }
+  });
+
+  // Traffic Attraction API - Traffic Channels
+  app.get("/api/traffic/channels", requireAdmin, async (req, res) => {
+    try {
+      const websiteId = req.query.websiteId as string | undefined;
+      const channels = await storage.getTrafficChannels(websiteId);
+      res.json(channels);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch traffic channels" });
+    }
+  });
+
+  app.post("/api/traffic/channels", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertTrafficChannelSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid traffic channel data", details: parsed.error.errors });
+      }
+      const channel = await storage.createTrafficChannel(parsed.data);
+      res.status(201).json(channel);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create traffic channel" });
+    }
+  });
+
+  app.patch("/api/traffic/channels/:id", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertTrafficChannelSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid traffic channel data", details: parsed.error.errors });
+      }
+      const channel = await storage.updateTrafficChannel(req.params.id, parsed.data);
+      if (!channel) {
+        return res.status(404).json({ error: "Traffic channel not found" });
+      }
+      res.json(channel);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update traffic channel" });
     }
   });
 

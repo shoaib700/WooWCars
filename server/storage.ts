@@ -19,7 +19,12 @@ import {
   type SeoBlog, type InsertSeoBlog, seoBlogs,
   type AdAccount, type InsertAdAccount, adAccounts,
   type AdCampaign, type InsertAdCampaign, adCampaigns,
-  type AdCampaignMetric, type InsertAdCampaignMetric, adCampaignMetrics
+  type AdCampaignMetric, type InsertAdCampaignMetric, adCampaignMetrics,
+  type DirectorySubmission, type InsertDirectorySubmission, directorySubmissions,
+  type SocialPost, type InsertSocialPost, socialPosts,
+  type BacklinkOpportunity, type InsertBacklinkOpportunity, backlinkOpportunities,
+  type FreeListing, type InsertFreeListing, freeListings,
+  type TrafficChannel, type InsertTrafficChannel, trafficChannels
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -174,6 +179,35 @@ export interface IStorage {
   getAdCampaignMetrics(): Promise<AdCampaignMetric[]>;
   getAdCampaignMetricsByCampaign(campaignId: string): Promise<AdCampaignMetric[]>;
   createAdCampaignMetric(metric: InsertAdCampaignMetric): Promise<AdCampaignMetric>;
+  
+  // Directory Submissions
+  getDirectorySubmissions(websiteId?: string): Promise<DirectorySubmission[]>;
+  createDirectorySubmission(data: InsertDirectorySubmission): Promise<DirectorySubmission>;
+  updateDirectorySubmission(id: string, data: Partial<DirectorySubmission>): Promise<DirectorySubmission | undefined>;
+  deleteDirectorySubmission(id: string): Promise<boolean>;
+  
+  // Social Posts
+  getSocialPosts(websiteId?: string): Promise<SocialPost[]>;
+  createSocialPost(data: InsertSocialPost): Promise<SocialPost>;
+  updateSocialPost(id: string, data: Partial<SocialPost>): Promise<SocialPost | undefined>;
+  deleteSocialPost(id: string): Promise<boolean>;
+  
+  // Backlink Opportunities
+  getBacklinkOpportunities(websiteId?: string): Promise<BacklinkOpportunity[]>;
+  createBacklinkOpportunity(data: InsertBacklinkOpportunity): Promise<BacklinkOpportunity>;
+  updateBacklinkOpportunity(id: string, data: Partial<BacklinkOpportunity>): Promise<BacklinkOpportunity | undefined>;
+  deleteBacklinkOpportunity(id: string): Promise<boolean>;
+  
+  // Free Listings
+  getFreeListings(websiteId?: string): Promise<FreeListing[]>;
+  createFreeListing(data: InsertFreeListing): Promise<FreeListing>;
+  updateFreeListing(id: string, data: Partial<FreeListing>): Promise<FreeListing | undefined>;
+  deleteFreeListing(id: string): Promise<boolean>;
+  
+  // Traffic Channels
+  getTrafficChannels(websiteId?: string): Promise<TrafficChannel[]>;
+  createTrafficChannel(data: InsertTrafficChannel): Promise<TrafficChannel>;
+  updateTrafficChannel(id: string, data: Partial<TrafficChannel>): Promise<TrafficChannel | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -826,6 +860,141 @@ export class DatabaseStorage implements IStorage {
   async createAdCampaignMetric(metric: InsertAdCampaignMetric): Promise<AdCampaignMetric> {
     const [newMetric] = await db.insert(adCampaignMetrics).values(metric).returning();
     return newMetric;
+  }
+
+  // Directory Submissions
+  async getDirectorySubmissions(websiteId?: string): Promise<DirectorySubmission[]> {
+    if (websiteId) {
+      return db.select().from(directorySubmissions)
+        .where(eq(directorySubmissions.websiteId, websiteId))
+        .orderBy(desc(directorySubmissions.createdAt));
+    }
+    return db.select().from(directorySubmissions).orderBy(desc(directorySubmissions.createdAt));
+  }
+
+  async createDirectorySubmission(data: InsertDirectorySubmission): Promise<DirectorySubmission> {
+    const [newSubmission] = await db.insert(directorySubmissions).values(data).returning();
+    return newSubmission;
+  }
+
+  async updateDirectorySubmission(id: string, data: Partial<DirectorySubmission>): Promise<DirectorySubmission | undefined> {
+    const [updated] = await db.update(directorySubmissions)
+      .set(data)
+      .where(eq(directorySubmissions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteDirectorySubmission(id: string): Promise<boolean> {
+    await db.delete(directorySubmissions).where(eq(directorySubmissions.id, id));
+    return true;
+  }
+
+  // Social Posts
+  async getSocialPosts(websiteId?: string): Promise<SocialPost[]> {
+    if (websiteId) {
+      return db.select().from(socialPosts)
+        .where(eq(socialPosts.websiteId, websiteId))
+        .orderBy(desc(socialPosts.createdAt));
+    }
+    return db.select().from(socialPosts).orderBy(desc(socialPosts.createdAt));
+  }
+
+  async createSocialPost(data: InsertSocialPost): Promise<SocialPost> {
+    const [newPost] = await db.insert(socialPosts).values(data).returning();
+    return newPost;
+  }
+
+  async updateSocialPost(id: string, data: Partial<SocialPost>): Promise<SocialPost | undefined> {
+    const [updated] = await db.update(socialPosts)
+      .set(data)
+      .where(eq(socialPosts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSocialPost(id: string): Promise<boolean> {
+    await db.delete(socialPosts).where(eq(socialPosts.id, id));
+    return true;
+  }
+
+  // Backlink Opportunities
+  async getBacklinkOpportunities(websiteId?: string): Promise<BacklinkOpportunity[]> {
+    if (websiteId) {
+      return db.select().from(backlinkOpportunities)
+        .where(eq(backlinkOpportunities.websiteId, websiteId))
+        .orderBy(desc(backlinkOpportunities.createdAt));
+    }
+    return db.select().from(backlinkOpportunities).orderBy(desc(backlinkOpportunities.createdAt));
+  }
+
+  async createBacklinkOpportunity(data: InsertBacklinkOpportunity): Promise<BacklinkOpportunity> {
+    const [newOpportunity] = await db.insert(backlinkOpportunities).values(data).returning();
+    return newOpportunity;
+  }
+
+  async updateBacklinkOpportunity(id: string, data: Partial<BacklinkOpportunity>): Promise<BacklinkOpportunity | undefined> {
+    const [updated] = await db.update(backlinkOpportunities)
+      .set(data)
+      .where(eq(backlinkOpportunities.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBacklinkOpportunity(id: string): Promise<boolean> {
+    await db.delete(backlinkOpportunities).where(eq(backlinkOpportunities.id, id));
+    return true;
+  }
+
+  // Free Listings
+  async getFreeListings(websiteId?: string): Promise<FreeListing[]> {
+    if (websiteId) {
+      return db.select().from(freeListings)
+        .where(eq(freeListings.websiteId, websiteId))
+        .orderBy(desc(freeListings.createdAt));
+    }
+    return db.select().from(freeListings).orderBy(desc(freeListings.createdAt));
+  }
+
+  async createFreeListing(data: InsertFreeListing): Promise<FreeListing> {
+    const [newListing] = await db.insert(freeListings).values(data).returning();
+    return newListing;
+  }
+
+  async updateFreeListing(id: string, data: Partial<FreeListing>): Promise<FreeListing | undefined> {
+    const [updated] = await db.update(freeListings)
+      .set(data)
+      .where(eq(freeListings.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteFreeListing(id: string): Promise<boolean> {
+    await db.delete(freeListings).where(eq(freeListings.id, id));
+    return true;
+  }
+
+  // Traffic Channels
+  async getTrafficChannels(websiteId?: string): Promise<TrafficChannel[]> {
+    if (websiteId) {
+      return db.select().from(trafficChannels)
+        .where(eq(trafficChannels.websiteId, websiteId))
+        .orderBy(desc(trafficChannels.createdAt));
+    }
+    return db.select().from(trafficChannels).orderBy(desc(trafficChannels.createdAt));
+  }
+
+  async createTrafficChannel(data: InsertTrafficChannel): Promise<TrafficChannel> {
+    const [newChannel] = await db.insert(trafficChannels).values(data).returning();
+    return newChannel;
+  }
+
+  async updateTrafficChannel(id: string, data: Partial<TrafficChannel>): Promise<TrafficChannel | undefined> {
+    const [updated] = await db.update(trafficChannels)
+      .set(data)
+      .where(eq(trafficChannels.id, id))
+      .returning();
+    return updated;
   }
 }
 

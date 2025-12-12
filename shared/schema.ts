@@ -566,3 +566,181 @@ export const CAMPAIGN_TYPES = [
 ] as const;
 
 export const campaignTypeSchema = z.enum(CAMPAIGN_TYPES);
+
+// Directory Submissions - For local SEO and business directory listings
+export const directorySubmissions = pgTable("directory_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  directoryName: text("directory_name").notNull(),
+  directoryUrl: text("directory_url").notNull(),
+  category: text("category"),
+  submissionStatus: text("submission_status").notNull().default('pending'),
+  listingUrl: text("listing_url"),
+  submittedAt: timestamp("submitted_at"),
+  approvedAt: timestamp("approved_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertDirectorySubmissionSchema = createInsertSchema(directorySubmissions).omit({
+  id: true,
+  createdAt: true,
+  submittedAt: true,
+  approvedAt: true,
+});
+export type InsertDirectorySubmission = z.infer<typeof insertDirectorySubmissionSchema>;
+export type DirectorySubmission = typeof directorySubmissions.$inferSelect;
+
+// Social Media Posts - Auto-generated social content
+export const socialPosts = pgTable("social_posts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  platform: text("platform").notNull(),
+  content: text("content").notNull(),
+  hashtags: text("hashtags").array(),
+  imageUrl: text("image_url"),
+  scheduledFor: timestamp("scheduled_for"),
+  postedAt: timestamp("posted_at"),
+  status: text("status").notNull().default('draft'),
+  engagementClicks: integer("engagement_clicks").default(0),
+  engagementLikes: integer("engagement_likes").default(0),
+  engagementShares: integer("engagement_shares").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSocialPostSchema = createInsertSchema(socialPosts).omit({
+  id: true,
+  createdAt: true,
+  postedAt: true,
+  engagementClicks: true,
+  engagementLikes: true,
+  engagementShares: true,
+});
+export type InsertSocialPost = z.infer<typeof insertSocialPostSchema>;
+export type SocialPost = typeof socialPosts.$inferSelect;
+
+// Backlink Opportunities - Track link building targets
+export const backlinkOpportunities = pgTable("backlink_opportunities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  targetUrl: text("target_url").notNull(),
+  targetDomain: text("target_domain").notNull(),
+  domainAuthority: integer("domain_authority"),
+  contactEmail: text("contact_email"),
+  outreachStatus: text("outreach_status").notNull().default('identified'),
+  outreachSentAt: timestamp("outreach_sent_at"),
+  responseReceivedAt: timestamp("response_received_at"),
+  backlinkAcquired: boolean("backlink_acquired").default(false),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBacklinkOpportunitySchema = createInsertSchema(backlinkOpportunities).omit({
+  id: true,
+  createdAt: true,
+  outreachSentAt: true,
+  responseReceivedAt: true,
+});
+export type InsertBacklinkOpportunity = z.infer<typeof insertBacklinkOpportunitySchema>;
+export type BacklinkOpportunity = typeof backlinkOpportunities.$inferSelect;
+
+// Free Listing Sites - Track submissions to free classified sites
+export const freeListings = pgTable("free_listings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  siteName: text("site_name").notNull(),
+  siteUrl: text("site_url").notNull(),
+  listingTitle: text("listing_title").notNull(),
+  listingDescription: text("listing_description"),
+  category: text("category"),
+  status: text("status").notNull().default('pending'),
+  listingUrl: text("listing_url"),
+  expiresAt: timestamp("expires_at"),
+  views: integer("views").default(0),
+  clicks: integer("clicks").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertFreeListingSchema = createInsertSchema(freeListings).omit({
+  id: true,
+  createdAt: true,
+  views: true,
+  clicks: true,
+});
+export type InsertFreeListing = z.infer<typeof insertFreeListingSchema>;
+export type FreeListing = typeof freeListings.$inferSelect;
+
+// Traffic Channels - Track all traffic sources
+export const trafficChannels = pgTable("traffic_channels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  channelType: text("channel_type").notNull(),
+  channelName: text("channel_name").notNull(),
+  isActive: boolean("is_active").default(true),
+  totalVisits: integer("total_visits").default(0),
+  totalConversions: integer("total_conversions").default(0),
+  costToDate: decimal("cost_to_date", { precision: 10, scale: 2 }).default('0.00'),
+  lastActivityAt: timestamp("last_activity_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTrafficChannelSchema = createInsertSchema(trafficChannels).omit({
+  id: true,
+  createdAt: true,
+  totalVisits: true,
+  totalConversions: true,
+  costToDate: true,
+  lastActivityAt: true,
+});
+export type InsertTrafficChannel = z.infer<typeof insertTrafficChannelSchema>;
+export type TrafficChannel = typeof trafficChannels.$inferSelect;
+
+// Traffic channel types
+export const TRAFFIC_CHANNEL_TYPES = [
+  'organic_search',
+  'paid_search',
+  'social_organic',
+  'social_paid',
+  'directory',
+  'backlink',
+  'email',
+  'direct',
+  'referral',
+  'free_listing'
+] as const;
+
+// Social platforms
+export const SOCIAL_PLATFORMS = [
+  'facebook',
+  'twitter',
+  'instagram',
+  'linkedin',
+  'tiktok',
+  'youtube',
+  'pinterest'
+] as const;
+
+// Directory list for auto-submission
+export const BUSINESS_DIRECTORIES = [
+  { name: 'Google Business Profile', url: 'https://business.google.com', priority: 1 },
+  { name: 'Yelp', url: 'https://biz.yelp.com', priority: 1 },
+  { name: 'Yell.com', url: 'https://www.yell.com', priority: 2 },
+  { name: 'Thomson Local', url: 'https://www.thomsonlocal.com', priority: 2 },
+  { name: 'Scoot', url: 'https://www.scoot.co.uk', priority: 3 },
+  { name: 'FreeIndex', url: 'https://www.freeindex.co.uk', priority: 2 },
+  { name: 'Hotfrog', url: 'https://www.hotfrog.co.uk', priority: 3 },
+  { name: 'Cylex UK', url: 'https://www.cylex-uk.co.uk', priority: 3 },
+  { name: 'Brown Book', url: 'https://www.brownbook.net', priority: 3 },
+  { name: '118 Information', url: 'https://www.118information.co.uk', priority: 3 },
+] as const;
+
+// Free listing sites
+export const FREE_LISTING_SITES = [
+  { name: 'Gumtree', url: 'https://www.gumtree.com', category: 'classified' },
+  { name: 'Preloved', url: 'https://www.preloved.co.uk', category: 'classified' },
+  { name: 'Facebook Marketplace', url: 'https://www.facebook.com/marketplace', category: 'social' },
+  { name: 'Nextdoor', url: 'https://nextdoor.co.uk', category: 'local' },
+  { name: 'Bark', url: 'https://www.bark.com', category: 'service' },
+  { name: 'Checkatrade', url: 'https://www.checkatrade.com', category: 'service' },
+  { name: 'Trustpilot', url: 'https://www.trustpilot.com', category: 'review' },
+] as const;
