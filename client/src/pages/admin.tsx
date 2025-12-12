@@ -1398,6 +1398,94 @@ export default function AdminDashboard() {
               </Card>
             </div>
 
+            {/* Upcoming Pickups - SLA Alert */}
+            {(() => {
+              const now = new Date();
+              const twoHoursLater = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+              const upcomingJobs = bookings.filter(b => {
+                if (b.status === 'completed' || b.status === 'cancelled') return false;
+                const pickupTime = new Date(b.pickupDate);
+                return pickupTime >= now && pickupTime <= twoHoursLater;
+              });
+              
+              if (upcomingJobs.length === 0) return null;
+              
+              return (
+                <Card className="bg-orange-500/10 border-orange-500/30" data-testid="card-upcoming-pickups">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-orange-400 flex items-center gap-2">
+                      <AlertTriangle className="w-5 h-5" />
+                      Upcoming Pickups - Next 2 Hours ({upcomingJobs.length})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {upcomingJobs.slice(0, 5).map(job => {
+                        const pickupTime = new Date(job.pickupDate);
+                        const minutesUntil = Math.round((pickupTime.getTime() - now.getTime()) / 60000);
+                        const isUrgent = minutesUntil <= 30;
+                        
+                        return (
+                          <div 
+                            key={job.id} 
+                            className={`p-3 rounded-lg border flex items-center justify-between ${
+                              isUrgent ? 'bg-red-500/20 border-red-500/30' : 'bg-orange-500/10 border-orange-500/20'
+                            }`}
+                            data-testid={`upcoming-job-${job.id}`}
+                          >
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className={`font-bold ${isUrgent ? 'text-red-400' : 'text-orange-400'}`}>
+                                  {minutesUntil} min
+                                </span>
+                                <span className="text-white font-medium">{job.bookingRef}</span>
+                                <Badge className={`text-xs ${
+                                  job.driverId ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                                }`}>
+                                  {job.driverId ? 'Assigned' : 'UNASSIGNED'}
+                                </Badge>
+                              </div>
+                              <div className="text-sm text-white/60 mt-1">
+                                <MapPin className="w-3 h-3 inline mr-1" />
+                                {job.pickupAddress?.substring(0, 40)}...
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-white/10 text-white hover:bg-white/10"
+                                onClick={() => {
+                                  setEditingJob(job);
+                                  setShowJobEdit(true);
+                                }}
+                                data-testid={`button-edit-upcoming-${job.id}`}
+                              >
+                                <Eye className="w-3 h-3" />
+                              </Button>
+                              {!job.driverId && (
+                                <Button
+                                  size="sm"
+                                  className="bg-primary text-black hover:bg-primary/90"
+                                  onClick={() => {
+                                    setEditingJob(job);
+                                    setShowJobEdit(true);
+                                  }}
+                                  data-testid={`button-assign-upcoming-${job.id}`}
+                                >
+                                  Assign
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })()}
+
             {/* Search and Filters */}
             <div className="flex flex-col sm:flex-row gap-4">
               <div className="relative flex-1">
