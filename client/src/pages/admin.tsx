@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/form";
 
 import { useToast } from "@/hooks/use-toast";
+import { AddressAutocomplete } from "@/components/address-autocomplete";
 import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset } from "@shared/schema";
 import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS } from "@shared/schema";
 
@@ -3488,7 +3489,12 @@ export default function AdminDashboard() {
                       <FormItem>
                         <FormLabel className="text-green-400">Pickup Address *</FormLabel>
                         <FormControl>
-                          <Input {...field} className="bg-white/5 border-green-500/30 text-white" placeholder="e.g., Heathrow Airport Terminal 5" data-testid="input-new-pickup-address" />
+                          <AddressAutocomplete
+                            value={field.value || ""}
+                            onChange={field.onChange}
+                            placeholder="e.g., Heathrow Airport Terminal 5 or postcode"
+                            icon={<MapPin className="w-4 h-4 text-green-400" />}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -3497,7 +3503,12 @@ export default function AdminDashboard() {
                       <FormItem>
                         <FormLabel className="text-red-400">Dropoff Address *</FormLabel>
                         <FormControl>
-                          <Input {...field} className="bg-white/5 border-red-500/30 text-white" placeholder="e.g., 10 Downing Street, London" data-testid="input-new-dropoff-address" />
+                          <AddressAutocomplete
+                            value={field.value || ""}
+                            onChange={field.onChange}
+                            placeholder="e.g., 10 Downing Street or postcode"
+                            icon={<MapPin className="w-4 h-4 text-red-400" />}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
