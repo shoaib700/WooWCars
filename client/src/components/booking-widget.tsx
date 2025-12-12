@@ -208,10 +208,12 @@ export default function BookingWidget() {
         });
       }
     } catch (error: any) {
+      console.error('Booking error:', error);
       toast({
         title: "Booking Failed",
-        description: error.message || "Please try again",
+        description: error.message || "Please try again. Check your details and try once more.",
         variant: "destructive",
+        className: "bg-red-600 text-white border-red-700",
       });
     } finally {
       setIsSubmitting(false);

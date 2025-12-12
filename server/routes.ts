@@ -97,14 +97,29 @@ export async function registerRoutes(
 
   app.post("/api/bookings", async (req, res) => {
     try {
-      const parsed = insertBookingSchema.safeParse(req.body);
+      console.log('Received booking request:', JSON.stringify(req.body, null, 2));
+      
+      // Convert date strings to Date objects
+      const processedBody = {
+        ...req.body,
+        pickupDate: req.body.pickupDate ? new Date(req.body.pickupDate) : undefined,
+        returnDate: req.body.returnDate ? new Date(req.body.returnDate) : null,
+      };
+      
+      const parsed = insertBookingSchema.safeParse(processedBody);
       if (!parsed.success) {
-        return res.status(400).json({ error: "Invalid booking data", details: parsed.error.errors });
+        console.error('Booking validation failed:', parsed.error.errors);
+        return res.status(400).json({ 
+          error: "Invalid booking data", 
+          details: parsed.error.errors.map(e => `${e.path.join('.')}: ${e.message}`)
+        });
       }
       const booking = await storage.createBooking(parsed.data);
+      console.log('Booking created successfully:', booking.bookingRef);
       res.status(201).json(booking);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to create booking" });
+    } catch (error: any) {
+      console.error('Failed to create booking:', error);
+      res.status(500).json({ error: error.message || "Failed to create booking" });
     }
   });
 
