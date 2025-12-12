@@ -178,6 +178,19 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/bookings/:id", requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteBooking(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Booking not found" });
+      }
+      res.json({ success: true, message: "Booking deleted" });
+    } catch (error: any) {
+      console.error("Failed to delete booking:", error);
+      res.status(400).json({ error: error.message || "Failed to delete booking" });
+    }
+  });
+
   // Stripe Payment API
   app.get("/api/stripe/config", async (req, res) => {
     try {

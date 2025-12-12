@@ -48,6 +48,7 @@ export interface IStorage {
   updateBookingStatus(id: string, status: string): Promise<Booking | undefined>;
   assignDriver(bookingId: string, driverId: string): Promise<Booking | undefined>;
   completeBooking(id: string): Promise<Booking | undefined>;
+  deleteBooking(id: string): Promise<boolean>;
   
   getContactMessages(): Promise<ContactMessage[]>;
   createContactMessage(message: InsertContactMessage): Promise<ContactMessage>;
@@ -263,6 +264,19 @@ export class DatabaseStorage implements IStorage {
     }
     
     return updated;
+  }
+
+  async deleteBooking(id: string): Promise<boolean> {
+    const booking = await this.getBooking(id);
+    if (!booking) return false;
+    
+    // Only allow deletion of completed or cancelled bookings
+    if (booking.status !== 'completed' && booking.status !== 'cancelled') {
+      throw new Error('Can only delete completed or cancelled bookings');
+    }
+    
+    await db.delete(bookings).where(eq(bookings.id, id));
+    return true;
   }
 
   async getContactMessages(): Promise<ContactMessage[]> {
