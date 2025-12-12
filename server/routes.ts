@@ -6,7 +6,8 @@ import {
   insertMileageRateSchema, insertPostcodeZoneSchema, insertPostcodePriceSchema,
   insertVehicleTypeSchema, insertPromotionSchema,
   insertVehicleSchema, insertDriverDocumentSchema, insertVehicleDocumentSchema,
-  driverDocumentTypeSchema, vehicleDocumentTypeSchema, documentStatusSchema
+  driverDocumentTypeSchema, vehicleDocumentTypeSchema, documentStatusSchema,
+  insertSeoBlogSchema, insertAdAccountSchema, insertAdCampaignSchema, insertAdCampaignMetricSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
@@ -1097,6 +1098,225 @@ export async function registerRoutes(
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Failed to run SEO for website" });
+    }
+  });
+
+  // SEO Blogs API
+  app.get("/api/seo/blogs", requireAdmin, async (req, res) => {
+    try {
+      const blogs = await storage.getSeoBlogs();
+      res.json(blogs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch blogs" });
+    }
+  });
+
+  app.get("/api/seo/blogs/:id", requireAdmin, async (req, res) => {
+    try {
+      const blog = await storage.getSeoBlog(req.params.id);
+      if (!blog) {
+        return res.status(404).json({ error: "Blog not found" });
+      }
+      res.json(blog);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch blog" });
+    }
+  });
+
+  app.post("/api/seo/blogs", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertSeoBlogSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid blog data", details: parsed.error.errors });
+      }
+      const blog = await storage.createSeoBlog(parsed.data);
+      res.status(201).json(blog);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create blog" });
+    }
+  });
+
+  app.patch("/api/seo/blogs/:id", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertSeoBlogSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid blog data", details: parsed.error.errors });
+      }
+      const blog = await storage.updateSeoBlog(req.params.id, parsed.data);
+      if (!blog) {
+        return res.status(404).json({ error: "Blog not found" });
+      }
+      res.json(blog);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update blog" });
+    }
+  });
+
+  app.delete("/api/seo/blogs/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteSeoBlog(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete blog" });
+    }
+  });
+
+  app.post("/api/seo/blogs/:id/publish", requireAdmin, async (req, res) => {
+    try {
+      const blog = await storage.publishSeoBlog(req.params.id);
+      if (!blog) {
+        return res.status(404).json({ error: "Blog not found" });
+      }
+      res.json(blog);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to publish blog" });
+    }
+  });
+
+  // Ad Accounts API
+  app.get("/api/ads/accounts", requireAdmin, async (req, res) => {
+    try {
+      const accounts = await storage.getAdAccounts();
+      res.json(accounts);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch ad accounts" });
+    }
+  });
+
+  app.get("/api/ads/accounts/:id", requireAdmin, async (req, res) => {
+    try {
+      const account = await storage.getAdAccount(req.params.id);
+      if (!account) {
+        return res.status(404).json({ error: "Ad account not found" });
+      }
+      res.json(account);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch ad account" });
+    }
+  });
+
+  app.post("/api/ads/accounts", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAdAccountSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid ad account data", details: parsed.error.errors });
+      }
+      const account = await storage.createAdAccount(parsed.data);
+      res.status(201).json(account);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create ad account" });
+    }
+  });
+
+  app.patch("/api/ads/accounts/:id", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAdAccountSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid ad account data", details: parsed.error.errors });
+      }
+      const account = await storage.updateAdAccount(req.params.id, parsed.data);
+      if (!account) {
+        return res.status(404).json({ error: "Ad account not found" });
+      }
+      res.json(account);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update ad account" });
+    }
+  });
+
+  app.delete("/api/ads/accounts/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteAdAccount(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete ad account" });
+    }
+  });
+
+  // Ad Campaigns API
+  app.get("/api/ads/campaigns", requireAdmin, async (req, res) => {
+    try {
+      const campaigns = await storage.getAdCampaigns();
+      res.json(campaigns);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch campaigns" });
+    }
+  });
+
+  app.get("/api/ads/campaigns/:id", requireAdmin, async (req, res) => {
+    try {
+      const campaign = await storage.getAdCampaign(req.params.id);
+      if (!campaign) {
+        return res.status(404).json({ error: "Campaign not found" });
+      }
+      res.json(campaign);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch campaign" });
+    }
+  });
+
+  app.post("/api/ads/campaigns", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAdCampaignSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid campaign data", details: parsed.error.errors });
+      }
+      const campaign = await storage.createAdCampaign(parsed.data);
+      res.status(201).json(campaign);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create campaign" });
+    }
+  });
+
+  app.patch("/api/ads/campaigns/:id", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAdCampaignSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid campaign data", details: parsed.error.errors });
+      }
+      const campaign = await storage.updateAdCampaign(req.params.id, parsed.data);
+      if (!campaign) {
+        return res.status(404).json({ error: "Campaign not found" });
+      }
+      res.json(campaign);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update campaign" });
+    }
+  });
+
+  app.delete("/api/ads/campaigns/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteAdCampaign(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete campaign" });
+    }
+  });
+
+  // Ad Campaign Metrics API
+  app.get("/api/ads/campaigns/:id/metrics", requireAdmin, async (req, res) => {
+    try {
+      const metrics = await storage.getAdCampaignMetricsByCampaign(req.params.id);
+      res.json(metrics);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch campaign metrics" });
+    }
+  });
+
+  app.post("/api/ads/campaigns/:id/metrics", requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertAdCampaignMetricSchema.safeParse({
+        ...req.body,
+        campaignId: req.params.id,
+        date: req.body.date ? new Date(req.body.date) : new Date()
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid metric data", details: parsed.error.errors });
+      }
+      const metric = await storage.createAdCampaignMetric(parsed.data);
+      res.status(201).json(metric);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create campaign metric" });
     }
   });
 

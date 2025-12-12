@@ -74,6 +74,8 @@ export const bookings = pgTable("bookings", {
   paymentLink: text("payment_link"),
   stripeSessionId: text("stripe_session_id"),
   dispatchedAt: timestamp("dispatched_at"),
+  holdReason: text("hold_reason"),
+  originalPickupDate: timestamp("original_pickup_date"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -435,3 +437,132 @@ export const SEO_STRATEGIES = [
 ] as const;
 
 export const seoStrategySchema = z.enum(SEO_STRATEGIES);
+
+// SEO Blogs - Auto-generated blog posts
+export const seoBlogs = pgTable("seo_blogs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  slug: text("slug").notNull(),
+  content: text("content").notNull(),
+  excerpt: text("excerpt"),
+  category: text("category"),
+  tags: text("tags").array(),
+  metaTitle: text("meta_title"),
+  metaDescription: text("meta_description"),
+  status: text("status").notNull().default('draft'),
+  isPublished: boolean("is_published").default(false),
+  publishedAt: timestamp("published_at"),
+  views: integer("views").default(0),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSeoBlogSchema = createInsertSchema(seoBlogs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  publishedAt: true,
+  views: true,
+});
+export type InsertSeoBlog = z.infer<typeof insertSeoBlogSchema>;
+export type SeoBlog = typeof seoBlogs.$inferSelect;
+
+// Ad Accounts - For managing advertising platform accounts
+export const adAccounts = pgTable("ad_accounts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  platform: text("platform").notNull(),
+  accountName: text("account_name").notNull(),
+  accountId: text("account_id"),
+  status: text("status").notNull().default('pending'),
+  isConnected: boolean("is_connected").default(false),
+  lastSyncAt: timestamp("last_sync_at"),
+  totalSpent: decimal("total_spent", { precision: 10, scale: 2 }).default('0.00'),
+  totalImpressions: integer("total_impressions").default(0),
+  totalClicks: integer("total_clicks").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdAccountSchema = createInsertSchema(adAccounts).omit({
+  id: true,
+  createdAt: true,
+  lastSyncAt: true,
+  totalSpent: true,
+  totalImpressions: true,
+  totalClicks: true,
+});
+export type InsertAdAccount = z.infer<typeof insertAdAccountSchema>;
+export type AdAccount = typeof adAccounts.$inferSelect;
+
+// Ad Campaigns - Individual advertising campaigns
+export const adCampaigns = pgTable("ad_campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  accountId: varchar("account_id").references(() => adAccounts.id),
+  websiteId: varchar("website_id").references(() => seoWebsites.id),
+  name: text("name").notNull(),
+  type: text("type").notNull(),
+  budget: decimal("budget", { precision: 10, scale: 2 }).default('0.00'),
+  dailyBudget: decimal("daily_budget", { precision: 10, scale: 2 }).default('0.00'),
+  targetAudience: text("target_audience"),
+  keywords: text("keywords").array(),
+  status: text("status").notNull().default('draft'),
+  isAuto: boolean("is_auto").default(false),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdCampaignSchema = createInsertSchema(adCampaigns).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAdCampaign = z.infer<typeof insertAdCampaignSchema>;
+export type AdCampaign = typeof adCampaigns.$inferSelect;
+
+// Ad Campaign Metrics - Performance data for campaigns
+export const adCampaignMetrics = pgTable("ad_campaign_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").references(() => adCampaigns.id),
+  date: timestamp("date").notNull(),
+  impressions: integer("impressions").default(0),
+  clicks: integer("clicks").default(0),
+  conversions: integer("conversions").default(0),
+  spent: decimal("spent", { precision: 10, scale: 2 }).default('0.00'),
+  ctr: decimal("ctr", { precision: 5, scale: 2 }).default('0.00'),
+  cpc: decimal("cpc", { precision: 10, scale: 2 }).default('0.00'),
+  roas: decimal("roas", { precision: 5, scale: 2 }).default('0.00'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdCampaignMetricSchema = createInsertSchema(adCampaignMetrics).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAdCampaignMetric = z.infer<typeof insertAdCampaignMetricSchema>;
+export type AdCampaignMetric = typeof adCampaignMetrics.$inferSelect;
+
+// Ad Platforms supported
+export const AD_PLATFORMS = [
+  'google_ads',
+  'facebook_ads',
+  'linkedin_ads',
+  'twitter_ads',
+  'bing_ads',
+  'free_directories',
+  'local_listings'
+] as const;
+
+export const adPlatformSchema = z.enum(AD_PLATFORMS);
+
+// Campaign Types
+export const CAMPAIGN_TYPES = [
+  'search',
+  'display',
+  'social',
+  'video',
+  'local',
+  'retargeting',
+  'free_listing'
+] as const;
+
+export const campaignTypeSchema = z.enum(CAMPAIGN_TYPES);

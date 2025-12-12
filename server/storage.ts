@@ -15,7 +15,11 @@ import {
   type SeoActivityLog, type InsertSeoActivityLog, seoActivityLogs,
   type SeoAsset, type InsertSeoAsset, seoAssets,
   type SeoMetric, type InsertSeoMetric, seoMetrics,
-  type SeoWebsite, type InsertSeoWebsite, seoWebsites
+  type SeoWebsite, type InsertSeoWebsite, seoWebsites,
+  type SeoBlog, type InsertSeoBlog, seoBlogs,
+  type AdAccount, type InsertAdAccount, adAccounts,
+  type AdCampaign, type InsertAdCampaign, adCampaigns,
+  type AdCampaignMetric, type InsertAdCampaignMetric, adCampaignMetrics
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -143,6 +147,33 @@ export interface IStorage {
   createSeoWebsite(website: InsertSeoWebsite): Promise<SeoWebsite>;
   updateSeoWebsite(id: string, website: Partial<SeoWebsite>): Promise<SeoWebsite | undefined>;
   deleteSeoWebsite(id: string): Promise<boolean>;
+  
+  // SEO Blogs
+  getSeoBlogs(): Promise<SeoBlog[]>;
+  getSeoBlog(id: string): Promise<SeoBlog | undefined>;
+  createSeoBlog(blog: InsertSeoBlog): Promise<SeoBlog>;
+  updateSeoBlog(id: string, blog: Partial<SeoBlog>): Promise<SeoBlog | undefined>;
+  deleteSeoBlog(id: string): Promise<boolean>;
+  publishSeoBlog(id: string): Promise<SeoBlog | undefined>;
+  
+  // Ad Accounts
+  getAdAccounts(): Promise<AdAccount[]>;
+  getAdAccount(id: string): Promise<AdAccount | undefined>;
+  createAdAccount(account: InsertAdAccount): Promise<AdAccount>;
+  updateAdAccount(id: string, account: Partial<AdAccount>): Promise<AdAccount | undefined>;
+  deleteAdAccount(id: string): Promise<boolean>;
+  
+  // Ad Campaigns
+  getAdCampaigns(): Promise<AdCampaign[]>;
+  getAdCampaign(id: string): Promise<AdCampaign | undefined>;
+  createAdCampaign(campaign: InsertAdCampaign): Promise<AdCampaign>;
+  updateAdCampaign(id: string, campaign: Partial<AdCampaign>): Promise<AdCampaign | undefined>;
+  deleteAdCampaign(id: string): Promise<boolean>;
+  
+  // Ad Campaign Metrics
+  getAdCampaignMetrics(): Promise<AdCampaignMetric[]>;
+  getAdCampaignMetricsByCampaign(campaignId: string): Promise<AdCampaignMetric[]>;
+  createAdCampaignMetric(metric: InsertAdCampaignMetric): Promise<AdCampaignMetric>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -682,6 +713,119 @@ export class DatabaseStorage implements IStorage {
   async deleteSeoWebsite(id: string): Promise<boolean> {
     await db.delete(seoWebsites).where(eq(seoWebsites.id, id));
     return true;
+  }
+
+  // SEO Blogs
+  async getSeoBlogs(): Promise<SeoBlog[]> {
+    return db.select().from(seoBlogs).orderBy(desc(seoBlogs.createdAt));
+  }
+
+  async getSeoBlog(id: string): Promise<SeoBlog | undefined> {
+    const [blog] = await db.select().from(seoBlogs).where(eq(seoBlogs.id, id));
+    return blog;
+  }
+
+  async createSeoBlog(blog: InsertSeoBlog): Promise<SeoBlog> {
+    const [newBlog] = await db.insert(seoBlogs).values(blog).returning();
+    return newBlog;
+  }
+
+  async updateSeoBlog(id: string, blog: Partial<SeoBlog>): Promise<SeoBlog | undefined> {
+    const [updated] = await db.update(seoBlogs)
+      .set({ ...blog, updatedAt: new Date() })
+      .where(eq(seoBlogs.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSeoBlog(id: string): Promise<boolean> {
+    await db.delete(seoBlogs).where(eq(seoBlogs.id, id));
+    return true;
+  }
+
+  async publishSeoBlog(id: string): Promise<SeoBlog | undefined> {
+    const [updated] = await db.update(seoBlogs)
+      .set({ 
+        isPublished: true, 
+        publishedAt: new Date(),
+        status: 'published',
+        updatedAt: new Date()
+      })
+      .where(eq(seoBlogs.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Ad Accounts
+  async getAdAccounts(): Promise<AdAccount[]> {
+    return db.select().from(adAccounts).orderBy(desc(adAccounts.createdAt));
+  }
+
+  async getAdAccount(id: string): Promise<AdAccount | undefined> {
+    const [account] = await db.select().from(adAccounts).where(eq(adAccounts.id, id));
+    return account;
+  }
+
+  async createAdAccount(account: InsertAdAccount): Promise<AdAccount> {
+    const [newAccount] = await db.insert(adAccounts).values(account).returning();
+    return newAccount;
+  }
+
+  async updateAdAccount(id: string, account: Partial<AdAccount>): Promise<AdAccount | undefined> {
+    const [updated] = await db.update(adAccounts)
+      .set(account)
+      .where(eq(adAccounts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAdAccount(id: string): Promise<boolean> {
+    await db.delete(adAccounts).where(eq(adAccounts.id, id));
+    return true;
+  }
+
+  // Ad Campaigns
+  async getAdCampaigns(): Promise<AdCampaign[]> {
+    return db.select().from(adCampaigns).orderBy(desc(adCampaigns.createdAt));
+  }
+
+  async getAdCampaign(id: string): Promise<AdCampaign | undefined> {
+    const [campaign] = await db.select().from(adCampaigns).where(eq(adCampaigns.id, id));
+    return campaign;
+  }
+
+  async createAdCampaign(campaign: InsertAdCampaign): Promise<AdCampaign> {
+    const [newCampaign] = await db.insert(adCampaigns).values(campaign).returning();
+    return newCampaign;
+  }
+
+  async updateAdCampaign(id: string, campaign: Partial<AdCampaign>): Promise<AdCampaign | undefined> {
+    const [updated] = await db.update(adCampaigns)
+      .set(campaign)
+      .where(eq(adCampaigns.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAdCampaign(id: string): Promise<boolean> {
+    await db.delete(adCampaigns).where(eq(adCampaigns.id, id));
+    return true;
+  }
+
+  // Ad Campaign Metrics
+  async getAdCampaignMetrics(): Promise<AdCampaignMetric[]> {
+    return db.select().from(adCampaignMetrics).orderBy(desc(adCampaignMetrics.createdAt));
+  }
+
+  async getAdCampaignMetricsByCampaign(campaignId: string): Promise<AdCampaignMetric[]> {
+    return db.select().from(adCampaignMetrics)
+      .where(eq(adCampaignMetrics.campaignId, campaignId))
+      .orderBy(desc(adCampaignMetrics.date));
+  }
+
+  async createAdCampaignMetric(metric: InsertAdCampaignMetric): Promise<AdCampaignMetric> {
+    const [newMetric] = await db.insert(adCampaignMetrics).values(metric).returning();
+    return newMetric;
   }
 }
 
