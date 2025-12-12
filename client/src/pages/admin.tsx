@@ -1649,19 +1649,29 @@ export default function AdminDashboard() {
                           {booking.status === "pending" && (
                             <>
                               <Button 
+                                type="button"
                                 size="sm" 
                                 variant="outline"
                                 className="border-green-500/30 text-green-400 hover:bg-green-500/20"
-                                onClick={() => updateStatusMutation.mutate({ id: booking.id, status: "confirmed" })}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  updateStatusMutation.mutate({ id: booking.id, status: "confirmed" });
+                                }}
                                 data-testid={`button-confirm-${booking.id}`}
                               >
                                 <CheckCircle2 className="w-4 h-4 mr-1" /> Confirm
                               </Button>
                               <Button 
+                                type="button"
                                 size="sm" 
                                 variant="outline"
                                 className="border-red-500/30 text-red-400 hover:bg-red-500/20"
-                                onClick={() => updateStatusMutation.mutate({ id: booking.id, status: "cancelled" })}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  updateStatusMutation.mutate({ id: booking.id, status: "cancelled" });
+                                }}
                                 data-testid={`button-cancel-${booking.id}`}
                               >
                                 <XCircle className="w-4 h-4 mr-1" /> Cancel
@@ -1673,9 +1683,13 @@ export default function AdminDashboard() {
                             <Dialog>
                               <DialogTrigger asChild>
                                 <Button 
+                                  type="button"
                                   size="sm" 
                                   className="bg-primary text-black hover:bg-primary/90"
-                                  onClick={() => setSelectedBooking(booking)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedBooking(booking);
+                                  }}
                                   data-testid={`button-assign-${booking.id}`}
                                 >
                                   <UserPlus className="w-4 h-4 mr-1" /> Assign Driver
@@ -1715,9 +1729,14 @@ export default function AdminDashboard() {
 
                           {booking.status === "assigned" && (
                             <Button 
+                              type="button"
                               size="sm" 
                               className="bg-orange-500 text-white hover:bg-orange-600"
-                              onClick={() => updateStatusMutation.mutate({ id: booking.id, status: "in_progress" })}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                updateStatusMutation.mutate({ id: booking.id, status: "in_progress" });
+                              }}
                               data-testid={`button-start-${booking.id}`}
                             >
                               Start Trip
@@ -1726,9 +1745,14 @@ export default function AdminDashboard() {
 
                           {booking.status === "in_progress" && (
                             <Button 
+                              type="button"
                               size="sm" 
                               className="bg-green-500 text-white hover:bg-green-600"
-                              onClick={() => updateStatusMutation.mutate({ id: booking.id, status: "completed" })}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                updateStatusMutation.mutate({ id: booking.id, status: "completed" });
+                              }}
                               data-testid={`button-complete-${booking.id}`}
                             >
                               <CheckCircle2 className="w-4 h-4 mr-1" /> Complete
