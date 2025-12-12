@@ -46,7 +46,8 @@ import {
 
 import { useToast } from "@/hooks/use-toast";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
-import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset, SeoBlog, AdAccount, AdCampaign, AdCampaignMetric, DirectorySubmission, SocialPost, BacklinkOpportunity, FreeListing, TrafficChannel } from "@shared/schema";
+import type { Booking, Driver, Vehicle, DriverDocument, VehicleDocument, VehicleType, MileageRate, PostcodeZone, PostcodePrice, Promotion, SeoTask, SeoActivityLog, SeoAsset, SeoBlog, AdAccount, AdCampaign, AdCampaignMetric, DirectorySubmission, SocialPost, BacklinkOpportunity, FreeListing, TrafficChannel, AiContentVariant, AiOptimizationRun, SectorProfile, AiGeneratedImage, AiBudgetSettings } from "@shared/schema";
+import { Brain, Image as ImageIcon, Cpu, DollarSign, Layers, Wand2 } from "lucide-react";
 import { DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES, DOCUMENT_STATUS, AD_PLATFORMS, CAMPAIGN_TYPES, BUSINESS_DIRECTORIES, FREE_LISTING_SITES, SOCIAL_PLATFORMS } from "@shared/schema";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Textarea } from "@/components/ui/textarea";
@@ -286,6 +287,18 @@ export default function AdminDashboard() {
   const [newListingTitle, setNewListingTitle] = useState("");
   const [newListingDescription, setNewListingDescription] = useState("");
   const [newListingCategory, setNewListingCategory] = useState("");
+
+  // AI Engine state
+  const [showGenerateCampaign, setShowGenerateCampaign] = useState(false);
+  const [generateCampaignUrl, setGenerateCampaignUrl] = useState("");
+  const [generateCampaignLoading, setGenerateCampaignLoading] = useState(false);
+  const [aiGenerateBlogs, setAiGenerateBlogs] = useState(true);
+  const [aiGenerateAds, setAiGenerateAds] = useState(true);
+  const [aiGenerateSocial, setAiGenerateSocial] = useState(true);
+  const [aiGenerateImages, setAiGenerateImages] = useState(true);
+  const [showGenerateImage, setShowGenerateImage] = useState(false);
+  const [newImagePrompt, setNewImagePrompt] = useState("");
+  const [newImagePurpose, setNewImagePurpose] = useState("ad");
 
   // Timer for countdown updates
   useEffect(() => {
@@ -649,6 +662,57 @@ export default function AdminDashboard() {
     queryFn: async () => {
       const res = await fetch("/api/traffic/channels");
       if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  // AI Engine queries
+  const { data: aiContentVariants = [], refetch: refetchAiVariants } = useQuery<AiContentVariant[]>({
+    queryKey: ["/api/ai/variants"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/variants");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: aiOptimizationRuns = [], refetch: refetchAiRuns } = useQuery<AiOptimizationRun[]>({
+    queryKey: ["/api/ai/optimization-runs"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/optimization-runs");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: sectorProfiles = [], refetch: refetchSectors } = useQuery<SectorProfile[]>({
+    queryKey: ["/api/ai/sectors"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/sectors");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: aiImages = [], refetch: refetchAiImages } = useQuery<AiGeneratedImage[]>({
+    queryKey: ["/api/ai/images"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/images");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: aiBudgetSettings } = useQuery<AiBudgetSettings | null>({
+    queryKey: ["/api/ai/budget"],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/budget");
+      if (!res.ok) return null;
       return res.json();
     },
     refetchInterval: 30000,
@@ -1589,6 +1653,71 @@ export default function AdminDashboard() {
     },
   });
 
+  // AI Engine mutations
+  const generateCampaignMutation = useMutation({
+    mutationFn: async (data: { url: string; generateBlogs: boolean; generateAds: boolean; generateSocial: boolean; generateImages: boolean }) => {
+      const res = await fetch("/api/ai/generate-campaign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to generate campaign");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/variants"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/sectors"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/images"] });
+      setShowGenerateCampaign(false);
+      setGenerateCampaignUrl("");
+      toast({ title: "Campaign Generated", description: "AI has generated your content campaign" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const runOptimizationMutation = useMutation({
+    mutationFn: async (runType?: string) => {
+      const res = await fetch("/api/ai/optimize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ runType: runType || "performance_analysis" }),
+      });
+      if (!res.ok) throw new Error("Failed to run optimization");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/optimization-runs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/variants"] });
+      toast({ title: "Optimization Complete", description: "AI has analyzed and optimized your content" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const generateImageMutation = useMutation({
+    mutationFn: async (data: { prompt: string; purpose: string }) => {
+      const res = await fetch("/api/ai/images/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to generate image");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/images"] });
+      setShowGenerateImage(false);
+      setNewImagePrompt("");
+      toast({ title: "Image Generated", description: "AI has created your image" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   // Helper functions
   const getDriverName = (id: string) => drivers.find(d => d.id === id)?.name || "Unknown";
   const getVehicleInfo = (id: string) => {
@@ -1826,6 +1955,9 @@ export default function AdminDashboard() {
             </TabsTrigger>
             <TabsTrigger value="traffic" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-traffic">
               <Target className="w-4 h-4 mr-2" /> Traffic Attraction
+            </TabsTrigger>
+            <TabsTrigger value="ai" className="data-[state=active]:bg-primary data-[state=active]:text-black" data-testid="tab-ai">
+              <Brain className="w-4 h-4 mr-2" /> AI Engine
             </TabsTrigger>
           </TabsList>
 
@@ -4972,7 +5104,644 @@ export default function AdminDashboard() {
               </Card>
             </div>
           </TabsContent>
+
+          {/* AI ENGINE TAB */}
+          <TabsContent value="ai" className="space-y-6" data-testid="ai-tab-content">
+            {/* AI Campaign Generator Hero Card */}
+            <Card className="bg-gradient-to-r from-purple-600/20 to-blue-600/20 border-purple-500/30" data-testid="card-ai-campaign-generator">
+              <CardContent className="p-6">
+                <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
+                      <Brain className="w-8 h-8 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">AI-Powered Content Generation</h2>
+                      <p className="text-white/60">Generate blogs, ads, social posts, and images from any website URL</p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    className="bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+                    onClick={() => setShowGenerateCampaign(true)}
+                    data-testid="button-open-generate-campaign"
+                  >
+                    <Wand2 className="w-4 h-4 mr-2" />
+                    Generate Full Campaign
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* AI Overview Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <Card className="bg-purple-500/10 border-purple-500/20" data-testid="card-ai-variants-count">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <Layers className="w-8 h-8 text-purple-400" />
+                  <div>
+                    <div className="text-2xl font-bold text-purple-400" data-testid="text-ai-variants-count">{aiContentVariants.length}</div>
+                    <div className="text-sm text-purple-400/60">Content Variants</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-blue-500/10 border-blue-500/20" data-testid="card-ai-runs-count">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <Cpu className="w-8 h-8 text-blue-400" />
+                  <div>
+                    <div className="text-2xl font-bold text-blue-400" data-testid="text-ai-runs-count">{aiOptimizationRuns.length}</div>
+                    <div className="text-sm text-blue-400/60">Optimization Runs</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-green-500/10 border-green-500/20" data-testid="card-ai-sectors-count">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <Target className="w-8 h-8 text-green-400" />
+                  <div>
+                    <div className="text-2xl font-bold text-green-400" data-testid="text-ai-sectors-count">{sectorProfiles.length}</div>
+                    <div className="text-sm text-green-400/60">Sector Profiles</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-pink-500/10 border-pink-500/20" data-testid="card-ai-images-count">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <ImageIcon className="w-8 h-8 text-pink-400" />
+                  <div>
+                    <div className="text-2xl font-bold text-pink-400" data-testid="text-ai-images-count">{aiImages.length}</div>
+                    <div className="text-sm text-pink-400/60">Generated Images</div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-amber-500/10 border-amber-500/20" data-testid="card-ai-budget">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <DollarSign className="w-8 h-8 text-amber-400" />
+                  <div>
+                    <div className="text-2xl font-bold text-amber-400" data-testid="text-ai-budget">£{aiBudgetSettings?.spentThisMonth || "0.00"}</div>
+                    <div className="text-sm text-amber-400/60">Monthly Spend</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Sector Profiles Section */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-sector-profiles">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Target className="w-5 h-5 text-green-400" />
+                    Sector Profiles
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {sectorProfiles.length === 0 ? (
+                    <div className="text-center py-8">
+                      <Target className="w-12 h-12 text-white/20 mx-auto mb-4" />
+                      <p className="text-white/60">No sector profiles yet</p>
+                      <p className="text-white/40 text-sm">Generate a campaign to analyze your website sectors</p>
+                    </div>
+                  ) : (
+                    sectorProfiles.map((sector, index) => (
+                      <div key={sector.id || index} className="bg-white/5 rounded-lg p-4 space-y-3" data-testid={`sector-profile-${index}`}>
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-white font-medium">{sector.sectorName}</h4>
+                          <Badge className="bg-green-500/20 text-green-400">Active</Badge>
+                        </div>
+                        {sector.primaryKeywords && sector.primaryKeywords.length > 0 && (
+                          <div>
+                            <span className="text-white/40 text-xs">Keywords:</span>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {sector.primaryKeywords.slice(0, 5).map((kw, i) => (
+                                <Badge key={i} variant="outline" className="text-xs border-white/20 text-white/60">{kw}</Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {sector.targetAudience && (
+                          <div>
+                            <span className="text-white/40 text-xs">Target Audience:</span>
+                            <p className="text-white/80 text-sm mt-1">{sector.targetAudience}</p>
+                          </div>
+                        )}
+                        {sector.painPoints && sector.painPoints.length > 0 && (
+                          <div>
+                            <span className="text-white/40 text-xs">Pain Points:</span>
+                            <ul className="text-white/60 text-sm mt-1 list-disc list-inside">
+                              {sector.painPoints.slice(0, 3).map((pp, i) => (
+                                <li key={i}>{pp}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {sector.uniqueSellingPoints && sector.uniqueSellingPoints.length > 0 && (
+                          <div>
+                            <span className="text-white/40 text-xs">USPs:</span>
+                            <ul className="text-white/60 text-sm mt-1 list-disc list-inside">
+                              {sector.uniqueSellingPoints.slice(0, 3).map((usp, i) => (
+                                <li key={i}>{usp}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Self-Optimization Controls */}
+              <Card className="bg-white/5 border-white/10" data-testid="card-optimization-controls">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Cpu className="w-5 h-5 text-blue-400" />
+                    Self-Optimization Controls
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="bg-gradient-to-r from-blue-500/10 to-purple-500/10 border border-blue-500/30 rounded-lg p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <h4 className="text-white font-medium">Run AI Optimization</h4>
+                        <p className="text-white/60 text-sm">Analyze and improve content performance</p>
+                      </div>
+                      <Button
+                        type="button"
+                        className="bg-blue-500 text-white hover:bg-blue-600"
+                        onClick={() => runOptimizationMutation.mutate()}
+                        disabled={runOptimizationMutation.isPending}
+                        data-testid="button-run-optimization"
+                      >
+                        {runOptimizationMutation.isPending ? (
+                          <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                          <Zap className="w-4 h-4 mr-2" />
+                        )}
+                        {runOptimizationMutation.isPending ? "Running..." : "Run Now"}
+                      </Button>
+                    </div>
+                    {aiOptimizationRuns.length > 0 && (
+                      <p className="text-white/40 text-xs">
+                        Last run: {aiOptimizationRuns[0]?.startedAt ? format(new Date(aiOptimizationRuns[0].startedAt), "dd/MM/yyyy HH:mm") : "Never"}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-white text-sm font-medium">Auto-Generate Blogs</h4>
+                        <p className="text-white/40 text-xs">Automatically create SEO blog posts</p>
+                      </div>
+                      <Switch
+                        checked={aiBudgetSettings?.autoGenerateBlogs ?? true}
+                        disabled
+                        data-testid="switch-auto-blogs"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-white text-sm font-medium">Auto-Generate Ads</h4>
+                        <p className="text-white/40 text-xs">Create ad copy automatically</p>
+                      </div>
+                      <Switch
+                        checked={aiBudgetSettings?.autoGenerateAds ?? true}
+                        disabled
+                        data-testid="switch-auto-ads"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-white text-sm font-medium">Auto-Generate Social</h4>
+                        <p className="text-white/40 text-xs">Create social media posts</p>
+                      </div>
+                      <Switch
+                        checked={aiBudgetSettings?.autoGenerateSocial ?? true}
+                        disabled
+                        data-testid="switch-auto-social"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-white text-sm font-medium">Auto-Optimize</h4>
+                        <p className="text-white/40 text-xs">Self-improve based on performance</p>
+                      </div>
+                      <Switch
+                        checked={aiBudgetSettings?.autoOptimize ?? true}
+                        disabled
+                        data-testid="switch-auto-optimize"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-white/10">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-white/60 text-sm">Optimization Frequency</span>
+                      <Badge className="bg-blue-500/20 text-blue-400">{aiBudgetSettings?.optimizationFrequency || "daily"}</Badge>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Content Variants Section */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-content-variants">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-purple-400" />
+                  Content Variants
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {aiContentVariants.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Layers className="w-12 h-12 text-white/20 mx-auto mb-4" />
+                    <p className="text-white/60">No content variants yet</p>
+                    <p className="text-white/40 text-sm">Generate a campaign to create content variants</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-white/10">
+                          <th className="text-left py-3 px-4 text-white/60 font-medium">Type</th>
+                          <th className="text-left py-3 px-4 text-white/60 font-medium">Platform</th>
+                          <th className="text-left py-3 px-4 text-white/60 font-medium">Title</th>
+                          <th className="text-left py-3 px-4 text-white/60 font-medium">Status</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">CTR</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">Impressions</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">Clicks</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">Quality</th>
+                          <th className="text-center py-3 px-4 text-white/60 font-medium">Winner</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {aiContentVariants.map((variant, index) => (
+                          <tr key={variant.id || index} className="border-b border-white/5 hover:bg-white/5" data-testid={`variant-row-${index}`}>
+                            <td className="py-3 px-4">
+                              <Badge variant="outline" className="border-purple-500/30 text-purple-400">{variant.contentType}</Badge>
+                            </td>
+                            <td className="py-3 px-4 text-white/80">{variant.platform || "—"}</td>
+                            <td className="py-3 px-4 text-white/80 max-w-xs truncate">{variant.title || variant.content?.slice(0, 50) + "..."}</td>
+                            <td className="py-3 px-4">
+                              <Badge className={
+                                variant.status === "active" ? "bg-green-500/20 text-green-400" :
+                                variant.status === "paused" ? "bg-yellow-500/20 text-yellow-400" :
+                                variant.status === "retired" ? "bg-gray-500/20 text-gray-400" :
+                                "bg-blue-500/20 text-blue-400"
+                              }>{variant.status}</Badge>
+                            </td>
+                            <td className="py-3 px-4 text-right text-white/80">{(Number(variant.ctr) * 100).toFixed(2)}%</td>
+                            <td className="py-3 px-4 text-right text-white/80">{variant.impressions?.toLocaleString() || 0}</td>
+                            <td className="py-3 px-4 text-right text-white/80">{variant.clicks?.toLocaleString() || 0}</td>
+                            <td className="py-3 px-4 text-right">
+                              <span className={`font-medium ${(variant.qualityScore || 0) >= 70 ? "text-green-400" : (variant.qualityScore || 0) >= 40 ? "text-yellow-400" : "text-red-400"}`}>
+                                {variant.qualityScore || 0}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              {variant.isWinner && <Badge className="bg-amber-500/20 text-amber-400">🏆 Winner</Badge>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Optimization History */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-optimization-history">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-blue-400" />
+                  Optimization History
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {aiOptimizationRuns.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Activity className="w-12 h-12 text-white/20 mx-auto mb-4" />
+                    <p className="text-white/60">No optimization runs yet</p>
+                    <p className="text-white/40 text-sm">Run optimization to analyze content performance</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-white/10">
+                          <th className="text-left py-3 px-4 text-white/60 font-medium">Run Type</th>
+                          <th className="text-left py-3 px-4 text-white/60 font-medium">Status</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">Analyzed</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">Created</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">Retired</th>
+                          <th className="text-left py-3 px-4 text-white/60 font-medium">Improvements</th>
+                          <th className="text-right py-3 px-4 text-white/60 font-medium">Started</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {aiOptimizationRuns.map((run, index) => (
+                          <tr key={run.id || index} className="border-b border-white/5 hover:bg-white/5" data-testid={`optimization-run-${index}`}>
+                            <td className="py-3 px-4">
+                              <Badge variant="outline" className="border-blue-500/30 text-blue-400">{run.runType}</Badge>
+                            </td>
+                            <td className="py-3 px-4">
+                              <Badge className={
+                                run.status === "completed" ? "bg-green-500/20 text-green-400" :
+                                run.status === "running" ? "bg-blue-500/20 text-blue-400" :
+                                run.status === "failed" ? "bg-red-500/20 text-red-400" :
+                                "bg-yellow-500/20 text-yellow-400"
+                              }>{run.status}</Badge>
+                            </td>
+                            <td className="py-3 px-4 text-right text-white/80">{run.variantsAnalyzed || 0}</td>
+                            <td className="py-3 px-4 text-right text-green-400">{run.variantsCreated || 0}</td>
+                            <td className="py-3 px-4 text-right text-red-400">{run.variantsRetired || 0}</td>
+                            <td className="py-3 px-4 text-white/80 max-w-xs">
+                              {run.improvements && run.improvements.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {run.improvements.slice(0, 2).map((imp, i) => (
+                                    <Badge key={i} variant="outline" className="text-xs border-white/20 text-white/60">{imp}</Badge>
+                                  ))}
+                                  {run.improvements.length > 2 && (
+                                    <Badge variant="outline" className="text-xs border-white/20 text-white/60">+{run.improvements.length - 2}</Badge>
+                                  )}
+                                </div>
+                              ) : "—"}
+                            </td>
+                            <td className="py-3 px-4 text-right text-white/60">
+                              {run.startedAt ? format(new Date(run.startedAt), "dd/MM HH:mm") : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* AI Image Gallery */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-ai-images">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <ImageIcon className="w-5 h-5 text-pink-400" />
+                  AI Image Gallery
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-pink-500/30 text-pink-400 hover:bg-pink-500/20"
+                  onClick={() => setShowGenerateImage(true)}
+                  data-testid="button-open-generate-image"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Generate Image
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {aiImages.length === 0 ? (
+                  <div className="text-center py-8">
+                    <ImageIcon className="w-12 h-12 text-white/20 mx-auto mb-4" />
+                    <p className="text-white/60">No AI-generated images yet</p>
+                    <p className="text-white/40 text-sm">Generate images for your marketing campaigns</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {aiImages.map((image, index) => (
+                      <div key={image.id || index} className="bg-white/5 rounded-lg overflow-hidden" data-testid={`ai-image-${index}`}>
+                        <div className="aspect-square bg-white/10 relative">
+                          {image.imageUrl ? (
+                            <img src={image.imageUrl} alt={image.prompt} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <ImageIcon className="w-8 h-8 text-white/20" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <p className="text-white/80 text-sm truncate">{image.prompt}</p>
+                          <div className="flex items-center justify-between mt-2">
+                            <Badge variant="outline" className="text-xs border-white/20 text-white/60">{image.purpose || "general"}</Badge>
+                            <span className="text-white/40 text-xs">{image.usageCount || 0} uses</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Budget Settings */}
+            <Card className="bg-white/5 border-white/10" data-testid="card-budget-settings">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-amber-400" />
+                  Budget Settings
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                  <div className="bg-white/5 rounded-lg p-4 text-center">
+                    <p className="text-white/40 text-xs mb-1">Monthly Budget</p>
+                    <p className="text-2xl font-bold text-white">£{aiBudgetSettings?.monthlyBudget || "100.00"}</p>
+                  </div>
+                  <div className="bg-white/5 rounded-lg p-4 text-center">
+                    <p className="text-white/40 text-xs mb-1">Daily Limit</p>
+                    <p className="text-2xl font-bold text-white">£{aiBudgetSettings?.dailyLimit || "10.00"}</p>
+                  </div>
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 text-center">
+                    <p className="text-amber-400/60 text-xs mb-1">Spent This Month</p>
+                    <p className="text-2xl font-bold text-amber-400">£{aiBudgetSettings?.spentThisMonth || "0.00"}</p>
+                  </div>
+                  <div className="bg-white/5 rounded-lg p-4 text-center">
+                    <p className="text-white/40 text-xs mb-1">Spent Today</p>
+                    <p className="text-2xl font-bold text-white">£{aiBudgetSettings?.spentToday || "0.00"}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
+
+        {/* Generate Campaign Dialog */}
+        <Dialog open={showGenerateCampaign} onOpenChange={setShowGenerateCampaign}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Brain className="w-5 h-5 text-purple-400" />
+                Generate AI Campaign
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Website URL *</label>
+                <Input
+                  value={generateCampaignUrl}
+                  onChange={(e) => setGenerateCampaignUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-campaign-url"
+                />
+              </div>
+              <div className="space-y-3">
+                <label className="text-sm text-white/60">Content Types</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={aiGenerateBlogs}
+                      onChange={(e) => setAiGenerateBlogs(e.target.checked)}
+                      className="rounded"
+                      data-testid="checkbox-generate-blogs"
+                    />
+                    <span className="text-white/80 text-sm">Generate Blogs</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={aiGenerateAds}
+                      onChange={(e) => setAiGenerateAds(e.target.checked)}
+                      className="rounded"
+                      data-testid="checkbox-generate-ads"
+                    />
+                    <span className="text-white/80 text-sm">Generate Ads</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={aiGenerateSocial}
+                      onChange={(e) => setAiGenerateSocial(e.target.checked)}
+                      className="rounded"
+                      data-testid="checkbox-generate-social"
+                    />
+                    <span className="text-white/80 text-sm">Generate Social</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={aiGenerateImages}
+                      onChange={(e) => setAiGenerateImages(e.target.checked)}
+                      className="rounded"
+                      data-testid="checkbox-generate-images"
+                    />
+                    <span className="text-white/80 text-sm">Generate Images</span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex gap-3 justify-end pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowGenerateCampaign(false);
+                    setGenerateCampaignUrl("");
+                  }}
+                  data-testid="button-cancel-campaign"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-gradient-to-r from-purple-500 to-blue-500 text-white"
+                  onClick={() => {
+                    if (generateCampaignUrl) {
+                      generateCampaignMutation.mutate({
+                        url: generateCampaignUrl,
+                        generateBlogs: aiGenerateBlogs,
+                        generateAds: aiGenerateAds,
+                        generateSocial: aiGenerateSocial,
+                        generateImages: aiGenerateImages,
+                      });
+                    }
+                  }}
+                  disabled={generateCampaignMutation.isPending || !generateCampaignUrl}
+                  data-testid="button-generate-campaign"
+                >
+                  {generateCampaignMutation.isPending ? (
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Wand2 className="w-4 h-4 mr-2" />
+                  )}
+                  {generateCampaignMutation.isPending ? "Generating..." : "Generate Campaign"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Generate Image Dialog */}
+        <Dialog open={showGenerateImage} onOpenChange={setShowGenerateImage}>
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <ImageIcon className="w-5 h-5 text-pink-400" />
+                Generate AI Image
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Image Prompt *</label>
+                <Textarea
+                  value={newImagePrompt}
+                  onChange={(e) => setNewImagePrompt(e.target.value)}
+                  placeholder="Describe the image you want to generate..."
+                  className="bg-white/5 border-white/10 min-h-[100px]"
+                  data-testid="input-image-prompt"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-white/60">Purpose</label>
+                <Select value={newImagePurpose} onValueChange={setNewImagePurpose}>
+                  <SelectTrigger className="bg-white/5 border-white/10" data-testid="select-image-purpose">
+                    <SelectValue placeholder="Select purpose" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                    <SelectItem value="ad">Advertisement</SelectItem>
+                    <SelectItem value="blog_header">Blog Header</SelectItem>
+                    <SelectItem value="social_post">Social Post</SelectItem>
+                    <SelectItem value="logo">Logo</SelectItem>
+                    <SelectItem value="general">General</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex gap-3 justify-end pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-white/20 text-white/60"
+                  onClick={() => {
+                    setShowGenerateImage(false);
+                    setNewImagePrompt("");
+                  }}
+                  data-testid="button-cancel-image"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-pink-600 text-white hover:bg-pink-700"
+                  onClick={() => {
+                    if (newImagePrompt) {
+                      generateImageMutation.mutate({
+                        prompt: newImagePrompt,
+                        purpose: newImagePurpose,
+                      });
+                    }
+                  }}
+                  disabled={generateImageMutation.isPending || !newImagePrompt}
+                  data-testid="button-generate-image"
+                >
+                  {generateImageMutation.isPending ? (
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <ImageIcon className="w-4 h-4 mr-2" />
+                  )}
+                  {generateImageMutation.isPending ? "Generating..." : "Generate Image"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         {/* Create Booking Modal */}
         <Dialog open={showCreateBooking} onOpenChange={setShowCreateBooking}>
